@@ -9,8 +9,6 @@ export class AudioManager {
         this.muted = false;
     }
 
-    // private currentOscillator: OscillatorNode | null = null;
-
     public getMuted() { return this.muted; }
     public setMuted(mute: boolean) {
         this.muted = mute;
@@ -35,7 +33,7 @@ export class AudioManager {
         }
     }
 
-    public async playMp3(url: string, deviceId: string, volume: number, pitch: number): Promise<void> {
+    public async playMp3(url: string, deviceId: string, volume: number = 1.0, pitch: number = 1.0): Promise<void> {
 
         if (this.isPlaying)
             return;

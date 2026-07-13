@@ -4,8 +4,6 @@ import { ConfigManager, GridButtonConfig } from '../lib/ConfigManager';
 import { AudioManager } from '../lib/AudioManager';
 import { listen } from '@tauri-apps/api/event';
 import { OWAudioUtils } from '../lib/utils';
-import { Controller } from '../controller';
-import { Knob } from "components/controls/Knob";
 import { AnimatePresence, motion, Variants } from "framer-motion";
 
 function GridCell({ level, index, currentLevel, selectedDeviceId, volume, pitch }: { level: number, index: number, currentLevel: number, selectedDeviceId: string, volume: number, pitch: number | null }) {
@@ -41,7 +39,12 @@ function GridCell({ level, index, currentLevel, selectedDeviceId, volume, pitch 
         let unlisten: (() => void) | undefined;
         (async () => {
             const u = await listen<string>('global-key-press', (event) => {
-                if (level === currentLevel && event.payload === config.hotkey) {
+                if (isAssigningHotkey) {
+                    const newCfg = { ...config, hotkey: event.payload };
+                    setConfig(newCfg);
+                    ConfigManager.saveButtonConfig(level, index, newCfg);
+                    setIsAssigningHotkey(false);
+                } else if (level === currentLevel && event.payload === config.hotkey) {
                     playSound();
                 }
             });
@@ -52,28 +55,10 @@ function GridCell({ level, index, currentLevel, selectedDeviceId, volume, pitch 
             }
         })();
 
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (isAssigningHotkey) {
-                e.preventDefault();
-                const newCfg = { ...config, hotkey: e.code };
-                setConfig(newCfg);
-                ConfigManager.saveButtonConfig(level, index, newCfg);
-                setIsAssigningHotkey(false);
-                return;
-            }
-
-            if (level === currentLevel && e.code === config.hotkey) {
-                playSound();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
         return () => {
             active = false;
             unlisten?.();
-            window.removeEventListener('keydown', handleKeyDown);
         };
-
     }, [config, level, currentLevel, isAssigningHotkey, selectedDeviceId, objectUrl]);
 
     const playSound = async () => {
@@ -159,6 +144,7 @@ function GridCell({ level, index, currentLevel, selectedDeviceId, volume, pitch 
 
             <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 z-10">
                 <button
+                    data-tour-step="assign-sound"
                     onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
                     className="text-[#000000] hover:text-[#ffffff] transition-colors shadow-sm focus:outline-none"
                     title="Sound zuweisen (Max 6s)"
@@ -166,12 +152,14 @@ function GridCell({ level, index, currentLevel, selectedDeviceId, volume, pitch 
                     <FolderOpen size={16} />
                 </button>
                 <button
+                    data-tour-step="assign-hotkey"
                     onClick={(e) => { e.stopPropagation(); setIsAssigningHotkey(!isAssigningHotkey); }}
                     className={`transition-colors shadow-sm focus:outline-none hover:text-[#ffffff] ${isAssigningHotkey ? 'text-[#ff0000]' : 'text-[#000000]'}`}
                 >
                     <Keyboard size={16} />
                 </button>
                 <button
+                    data-tour-step="reset-slot"
                     onClick={(e) => { e.stopPropagation(); handleReset(); }}
                     className="text-[#000000] hover:text-[#ff0000] transition-colors shadow-sm focus:outline-none"
                 >
@@ -183,7 +171,6 @@ function GridCell({ level, index, currentLevel, selectedDeviceId, volume, pitch 
     );
 }
 
-// Slot Machine Animation Variants mit korrektem TypeScript Interface
 const slotVariants: Variants = {
     enter: (custom: { direction: number; colIndex: number }) => ({
         rotateX: custom.direction > 0 ? -80 : 80,
@@ -237,69 +224,9 @@ export function BoardTab() {
         };
     }, []);
 
-    const [isGameRunning, setIsGameRunning] = useState<boolean>(Controller.getInstance().getIsGameRunning());
-
-    useEffect(() => {
-        const refresh = () => setIsGameRunning(Controller.getInstance().getIsGameRunning());
-        refresh();
-        window.addEventListener('winopen-changed', refresh);
-        return () => {
-            window.removeEventListener('winopen-changed', refresh);
-        };
-    }, []);
-
     return (
         <>
-            {/* <div className="absolute w-full h-full left-0 top-20 px-8 pointer-events-none z-20">
-                <div className="flex w-full h-6 bg-[#888888]/80 [mask-image:linear-gradient(to_top,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_100%)]" />
-                <div className="flex w-full h-6 bg-[#888888]/40 [mask-image:linear-gradient(to_bottom,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_100%)] mt-auto" />
-            </div> */}
-
             <AnimatePresence>
-                <motion.div
-                    initial={{
-                        x: "-400px",
-                        opacity: 0,
-                    }}
-                    animate={{
-                        x: 0,
-                        opacity: 1,
-                    }}
-                    exit={{
-                        x: '100%',
-                        opacity: 0,
-                    }}
-                    transition={{
-                        // x: {
-                            // type: "spring",
-                            // stiffness: 800,
-                            // damping: 30
-                        // },
-                        duration: 0.4,
-                        opacity: {
-                            duration: 0.2
-                        },
-                        // ease: "easeInOut"
-                    }}
-                    className="absolute -left-[300px] top-[0px] [mask-image:linear-gradient(to_right,rgba(0,0,0,0)_50%,rgba(0,0,0,1)_100%)] pointer-events-none"
-                >
-                    <motion.div
-                        animate={{
-                            rotate: 360,
-                        }}
-                        transition={{
-                            duration: 60,
-                            repeat: Infinity,
-                            ease: "linear",
-                        }}
-                        style={{
-                            opacity: 0.05,
-                        }}
-                    >
-                        <img src="img/load.png" className="w-[600px] h-[600px]" />
-                    </motion.div>
-                </motion.div>
-
                 <motion.div
                     initial={{
                         x: "-400px",
@@ -376,7 +303,7 @@ export function BoardTab() {
 
                             <div className="flex grow w-full bg-[#aaaaaa]/80 bg-gradient-to-b from-[#aaaaaa] to-neutral-300">
                                 <div className="flex w-full aspect-square px-0.5 pt-8 overflow-hidden" style={{ perspective: "1200px" }}>
-                                    <div className="flex w-full h-full rounded-lg bg-[#aaaaaa] border border-[#333333] overflow-hidden">
+                                    <div id="app-boardtab-grid" className="flex w-full h-full rounded-lg bg-[#aaaaaa] border border-[#333333] overflow-hidden">
                                         {[0, 1, 2].map((colIndex) => (
                                             <div key={`col-${colIndex}`} className="relative flex flex-col w-1/3 h-full">
                                                 <AnimatePresence mode="popLayout" custom={{ direction, colIndex }}>
@@ -416,8 +343,7 @@ export function BoardTab() {
                                 </div>
                             </div>
 
-                            {/* p-1.5 shadow-[inset_0_4px_8px_rgba(0,0,0,0.4)] border-b-4 border-white/50 */}
-                            <div className="flex h-24 p-1.5 bg-neutral-200">
+                            <div id="app-boardtab-nav" className="flex h-24 p-1.5 bg-neutral-200">
                                 <button
                                     onClick={() => {
                                         setDirection(-1);

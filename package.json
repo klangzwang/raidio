@@ -1,7 +1,7 @@
 {
   "name": "raidio",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Raidio - ArcRaiders Communicating App",
   "author": "ValeArts",
   "license": "MIT",
@@ -20,6 +20,7 @@
     "@tauri-apps/plugin-fs": "^2.5.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "driver.js": "^1.6.0",
     "framer-motion": "^12.38.0",
     "howler": "^2.2.4",
     "lucide-react": "^1.21.0",

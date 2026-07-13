@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { listen } from '@tauri-apps/api/event';
 import { ConfigManager } from '../lib/ConfigManager';
 import { AudioManager } from '../lib/AudioManager';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -102,34 +101,24 @@ export function RadialMenu() {
       hoveredIndexRef.current = null;
     };
 
-    const savedRadialMenuKey = ConfigManager.loadRadialMenuKey();
+    const handleMenuOpen = () => {
+      setIsMenuOpen(true);
+      getCurrentWindow().show();
+      getCurrentWindow().setFocus();
+    };
 
-    let unlistenPress: (() => void) | undefined;
-    let unlistenRelease: (() => void) | undefined;
+    const handleMenuClose = () => {
+      executeAction();
+      setIsMenuOpen(false);
+      getCurrentWindow().hide();
+    };
 
-    (async () => {
-      unlistenPress = await listen<string>('global-key-press', (event) => {
-        const key = event.payload as string;
-        if (key === savedRadialMenuKey) {
-          setIsMenuOpen(true);
-          getCurrentWindow().show();
-          getCurrentWindow().setFocus();
-        }
-      });
-
-      unlistenRelease = await listen<string>('global-key-release', (event) => {
-        const key = event.payload as string;
-        if (key === savedRadialMenuKey) {
-          executeAction();
-          setIsMenuOpen(false);
-          getCurrentWindow().hide();
-        }
-      });
-    })();
+    window.addEventListener('radial-menu-open', handleMenuOpen);
+    window.addEventListener('radial-menu-close', handleMenuClose);
 
     return () => {
-      if (unlistenPress) unlistenPress();
-      if (unlistenRelease) unlistenRelease();
+      window.removeEventListener('radial-menu-open', handleMenuOpen);
+      window.removeEventListener('radial-menu-close', handleMenuClose);
     };
   }, []);
 
@@ -293,29 +282,6 @@ export function RadialMenu() {
             )}
           </AnimatePresence>
         </div>
-
-        {/* <div className="absolute -right-24 flex items-center justify-end pointer-events-none font-[Arial] text-[#cecece] text-[14pt]">
-          <AudioLines size={22} /> Slot Information:
-        </div> */}
-
-        {/* <div className="absolute right-0 flex items-center justify-end pointer-events-none">
-          <AnimatePresence mode="popLayout">
-            {activeItem && (
-              <motion.div
-                key="label"
-                initial={{ opacity: 0, scale: 0 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                className="text-white text-base font-medium tracking-widest uppercase text-center px-6 drop-shadow-md"
-                style={{ maxWidth: centerRingRadius * 1.5 }}
-              >
-                <div className="absolute right-0">
-                  {activeItem.label}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div> */}
 
       </div>
     </div>

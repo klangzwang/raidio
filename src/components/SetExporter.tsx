@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, Save, Upload } from 'lucide-react';
 import { ExportManager } from '../lib/ExportManager';
 
 function SetExporter() {
@@ -15,7 +15,7 @@ function SetExporter() {
             if (savedPath) {
                 setStatus(`Board exportiert: ${savedPath}`);
             }
-            // savedPath === null -> Nutzer hat den Dialog abgebrochen, kein Fehler
+
         } catch (err) {
             console.error(err);
             setStatus('Export fehlgeschlagen.');
@@ -47,41 +47,57 @@ function SetExporter() {
     };
 
     return (
-        <div className="w-full flex-col rounded-sm overflow-hidden bg-[#F3EBD8] shadow-[0_4px_0_0_rgba(0,0,0,0.5)] p-4">
-
-            <div className="flex gap-3">
-                <button
-                    onClick={handleExport}
-                    disabled={isBusy}
-                    className="flex-1 flex items-center justify-center gap-2 bg-[#F5B925] hover:bg-[#dca620] border-2 border-black rounded-md py-3 font-bold text-[#1B1D22] transition-colors disabled:opacity-50 focus:outline-none"
-                >
-                    <Download size={18} strokeWidth={2.5} />
-                    EXPORT
-                </button>
-
-                <button
-                    onClick={handleImportClick}
-                    disabled={isBusy}
-                    className="flex-1 flex items-center justify-center gap-2 bg-[#F5B925] hover:bg-[#dca620] border-2 border-black rounded-md py-3 font-bold text-[#1B1D22] transition-colors disabled:opacity-50 focus:outline-none"
-                >
-                    <Upload size={18} strokeWidth={2.5} />
-                    IMPORT
-                </button>
-
-                <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".raidioboard,.zip"
-                    className="hidden"
-                    onChange={handleFileSelected}
-                />
+        <div id="app-settings-presets">
+            <div className="flex flex-col w-full px-4">
+                <h2 className="text-neutral-300 font-black uppercase tracking-widest text-sm flex items-center gap-2 w-full">
+                    <Save size={22} className="shrink-0" /> 
+                    <span className="shrink-0">Presets</span>
+                    <span className="flex-grow h-[1px] bg-neutral-600/80 self-center ml-2" />
+                </h2>
             </div>
 
-            {status && (
-                <div className="mt-3 text-sm font-medium text-[#1B1D22]">
-                    {status}
+            <div className="flex w-full p-2 pl-6">
+                <div className="bg-neutral-900 border border-black rounded-lg shadow-[0_4px_10px_rgba(0,0,0,0.6)] p-4 mb-4 flex flex-col gap-4">
+                    <div className="flex gap-3">
+                        <button
+                            onClick={handleImportClick}
+                            disabled={isBusy}
+                            className="flex-1 flex flex-col items-center justify-center gap-2 bg-neutral-800 border-2 border-black rounded-lg p-3 text-amber-500 hover:bg-neutral-700 hover:text-amber-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none"
+                        >
+                            <Upload size={24} />
+                            <span className="font-bold tracking-wider">IMPORT</span>
+                        </button>
+                        <button
+                            onClick={handleExport}
+                            disabled={isBusy}
+                            className="flex-1 flex flex-col items-center justify-center gap-2 bg-gradient-to-b from-amber-500 to-amber-600 border-2 border-black rounded-lg p-3 text-black hover:brightness-110 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none shadow-[inset_0_2px_5px_rgba(255,255,255,0.3)]"
+                        >
+                            <Download size={24} />
+                            <span className="font-bold tracking-wider">EXPORT</span>
+                        </button>
+                    </div>
+                    
+                    <p className="text-xs text-neutral-400 leading-relaxed text-center opacity-80 font-medium">
+                        Save your entire soundboard configuration as a single preset file in a custom format. 
+                        The sounds are embedded directly in the file, allowing you to easily share your full soundboard over the internet!
+                    </p>
+                    
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".raidioboard,.zip"
+                        className="hidden"
+                        onChange={handleFileSelected}
+                    />
+
+                    {status && (
+                        <div className="mt-3 text-sm font-medium text-[#1B1D22]">
+                            {status}
+                        </div>
+                    )}
+
                 </div>
-            )}
+            </div>
         </div>
     );
 }

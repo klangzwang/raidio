@@ -5,6 +5,7 @@ export interface GridButtonConfig {
 }
 
 export class ConfigManager {
+    private static readonly FIRST_START = 'Raidio_FirstStart';
     private static readonly RADIAL_MENU_KEY = 'Raidio_RadialMenuKey';
     private static readonly MUTE_KEY = 'Raidio_MuteKey';
     private static readonly NEXT_SET_KEY = 'Raidio_NextSetKey';
@@ -16,32 +17,45 @@ export class ConfigManager {
     private static readonly STORE_NAME = 'GridConfig';
     private static dbPromise: Promise<IDBDatabase> | null = null;
 
-    public static saveRadialMenuKey(hotkey: string): void {
-        localStorage.setItem(this.RADIAL_MENU_KEY, hotkey);
+    public static saveFirstStartKey(start: boolean): void {
+        localStorage.setItem(this.FIRST_START, start === true ? "true" : "false");
+    }
+
+    public static loadFirstStartKey(): boolean {
+        const val = localStorage.getItem(this.FIRST_START);
+        return val === null ? true : val === "true";
+    }
+
+    public static saveRadialMenuKey(hotkey: string | null): void {
+        if (!hotkey) localStorage.removeItem(this.RADIAL_MENU_KEY);
+        else localStorage.setItem(this.RADIAL_MENU_KEY, hotkey);
     }
 
     public static loadRadialMenuKey(): string | null {
         return localStorage.getItem(this.RADIAL_MENU_KEY);
     }
 
-    public static saveMuteKey(hotkey: string): void {
-        localStorage.setItem(this.MUTE_KEY, hotkey);
+    public static saveMuteKey(hotkey: string | null): void {
+        if (!hotkey) localStorage.removeItem(this.MUTE_KEY);
+        else localStorage.setItem(this.MUTE_KEY, hotkey);
     }
 
     public static loadMuteKey(): string | null {
         return localStorage.getItem(this.MUTE_KEY);
     }
 
-    public static saveNextSetKey(hotkey: string): void {
-        localStorage.setItem(this.NEXT_SET_KEY, hotkey);
+    public static saveNextSetKey(hotkey: string | null): void {
+        if (!hotkey) localStorage.removeItem(this.NEXT_SET_KEY);
+        else localStorage.setItem(this.NEXT_SET_KEY, hotkey);
     }
 
     public static loadNextSetKey(): string | null {
         return localStorage.getItem(this.NEXT_SET_KEY);
     }
 
-    public static savePrevSetKey(hotkey: string): void {
-        localStorage.setItem(this.PREV_SET_KEY, hotkey);
+    public static savePrevSetKey(hotkey: string | null): void {
+        if (!hotkey) localStorage.removeItem(this.PREV_SET_KEY);
+        else localStorage.setItem(this.PREV_SET_KEY, hotkey);
     }
 
     public static loadPrevSetKey(): string | null {
