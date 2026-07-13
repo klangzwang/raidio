@@ -47,10 +47,7 @@ function SetExporter() {
     };
 
     return (
-        <div className="w-full flex-col rounded-lg overflow-hidden bg-[#F3EBD8] shadow-[0_4px_0_0_rgba(0,0,0,0.5)] mb-4 p-5">
-            <div className="font-black text-[1.1rem] tracking-wide text-[#1B1D22] mb-4">
-                BOARD IMPORT / EXPORT
-            </div>
+        <div className="w-full flex-col rounded-sm overflow-hidden bg-[#F3EBD8] shadow-[0_4px_0_0_rgba(0,0,0,0.5)] p-4">
 
             <div className="flex gap-3">
                 <button

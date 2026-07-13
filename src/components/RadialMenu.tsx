@@ -1,9 +1,8 @@
-import { createRoot } from 'react-dom/client';
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { listen } from '@tauri-apps/api/event';
-import { ConfigManager } from './lib/ConfigManager';
-import { AudioManager } from './lib/AudioManager';
+import { ConfigManager } from '../lib/ConfigManager';
+import { AudioManager } from '../lib/AudioManager';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 import '@css/raidio.css';
@@ -34,7 +33,7 @@ function getDonutWedgeSegment(cx: number, cy: number, innerRadius: number, outer
   ].join(" ");
 }
 
-export function Radial() {
+export function RadialMenu() {
 
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const hoveredIndexRef = useRef<number | null>(null);
@@ -113,6 +112,8 @@ export function Radial() {
         const key = event.payload as string;
         if (key === savedRadialMenuKey) {
           setIsMenuOpen(true);
+          getCurrentWindow().show();
+          getCurrentWindow().setFocus();
         }
       });
 
@@ -121,6 +122,7 @@ export function Radial() {
         if (key === savedRadialMenuKey) {
           executeAction();
           setIsMenuOpen(false);
+          getCurrentWindow().hide();
         }
       });
     })();
@@ -192,7 +194,9 @@ export function Radial() {
 
   if (!isMenuOpen) {
     return (
-      <></>
+      <>
+        {/* <div className="flex w-screen h-screen bg-[#000000]/80" /> */}
+      </>
     );
   }
 
@@ -317,8 +321,3 @@ export function Radial() {
     </div>
   );
 }
-
-const container = document.getElementById('root')!;
-const root = (container as any)._reactRoot || createRoot(container);
-(container as any)._reactRoot = root;
-root.render(<Radial />);

@@ -3,9 +3,8 @@
   "identifier": "default",
   "description": "enables the default permissions",
   "windows": [
-    "panel",
     "raidio",
-    "radial"
+    "overlay"
   ],
   "permissions": [
     "core:default",
@@ -18,6 +17,7 @@
     "core:window:allow-hide",
     "core:window:allow-set-focus",
     "core:window:allow-start-dragging",
+    "core:window:allow-close",
     "core:window:allow-set-ignore-cursor-events",
     "fs:default",
     "fs:allow-read-text-file",

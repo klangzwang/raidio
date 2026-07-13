@@ -1,6 +1,6 @@
 [package]
 name = "raidio"
-version = "0.5.0"
+version = "0.7.0"
 description = "Raidio - ArcRaiders App"
 authors = ["valeart"]
 license = ""
@@ -41,6 +41,9 @@ image = "0.24.9"
 
 # DownloadVoicemeeter
 reqwest = { version = "0.11", features = ["blocking"] }
+
+# DownloadVoicemeeter
+voicemeeter = "0.4"
 
 [profile.dev]
 debug = 1 # 2 = volle Details, 1 = nur Line-Tables (reicht meist), 0 = gar keine

@@ -35,7 +35,7 @@ export class AudioManager {
         }
     }
 
-    public async playMp3(url: string, deviceId: string): Promise<void> {
+    public async playMp3(url: string, deviceId: string, volume: number, pitch: number): Promise<void> {
 
         if (this.isPlaying)
             return;
@@ -59,7 +59,14 @@ export class AudioManager {
             }
         }
 
-        this.audio.playbackRate = this.randomInRange(0.9, 1.4);
+        if(pitch === 1.0) {
+            this.audio.playbackRate = this.randomInRange(0.9, 1.4);
+        } else {
+            this.audio.playbackRate = pitch;
+        }
+
+        this.audio.volume = volume;
+
         await this.audio.play();
     };
 

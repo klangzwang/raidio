@@ -13,6 +13,7 @@ export default defineConfig({
         { src: 'img/*', dest: './' },
         { src: 'img/icons/*', dest: './' },
         { src: 'img/thumbs/*', dest: './' },
+        { src: 'img/sliced/*', dest: './' },
         { src: 'snd/*', dest: './' },
         { src: 'snd/airplane/*', dest: './' },
         { src: 'snd/ping/*', dest: './' },
@@ -28,7 +29,9 @@ export default defineConfig({
       "lib": path.resolve(__dirname, "./src/lib"),
       "components": path.resolve(__dirname, "./src/components"),
       "widgets": path.resolve(__dirname, "./src/widgets"),
-      "listener": path.resolve(__dirname, "./src/listener")
+      "listener": path.resolve(__dirname, "./src/listener"),
+      "hooks": path.resolve(__dirname, "./src/hooks"),
+      "types": path.resolve(__dirname, "./src/types")
     },
   },
   base: './',
@@ -39,8 +42,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         raidio: resolve(__dirname, 'src/raidio.html'),
-        radial: resolve(__dirname, 'src/radial.html'),
-        panel: resolve(__dirname, 'src/panel.html')
+        overlay: resolve(__dirname, 'src/overlay.html')
       },
       output: {
         entryFileNames: 'js/[name].js',

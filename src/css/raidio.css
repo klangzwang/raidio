@@ -55,7 +55,53 @@
 		--color-raider-yellow: #f1aa1c;
 		--color-raider-red: #ff0021;
 		--color-raider-icon-blue: #3894a7;
+
+		--color-live-bg: #1e1e20;
+		--color-live-surface: #2a2a2c;
+		--color-live-surface-raised: #343436;
+		--color-live-surface-inset: #181818;
+		--color-live-panel: #232325;
+		--color-live-border: #3d3d40;
+		--color-live-border-light: #4a4a4d;
+		--color-live-divider: #161617;
+
+		/* Text */
+		--color-live-text: #d8d8d6;
+		--color-live-text-dim: #8c8c8e;
+		--color-live-text-faint: #5e5e60;
+
+		/* Live's signature warm-orange accent (Session/Device highlight) */
+		--color-live-accent: #ffbc13;
+		--color-live-accent-dim: #f9eedf;
+		--color-live-accent-glow: #ffcd14;
+
+		/* Track colour chips Live ships with by default */
+		--color-live-chip-1: #ff6b6b;
+		--color-live-chip-2: #ffb84d;
+		--color-live-chip-3: #f4e04d;
+		--color-live-chip-4: #9bdb5e;
+		--color-live-chip-5: #4dd9c0;
+		--color-live-chip-6: #4db8ff;
+		--color-live-chip-7: #b48cff;
+		--color-live-chip-8: #ff8cd9;
+
+		--color-live-record: #ff4136;
+		--color-live-active: #3ec1ff;
+
+		--font-live: "Inter", "Segoe UI", system-ui, sans-serif;
+		--font-live-mono: "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
 	}
+}
+
+.vm-type-badge {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--accent-teal);
+	background: rgba(20, 184, 166, 0.1);
+	border: 1px solid rgba(20, 184, 166, 0.3);
+	border-radius: 20px;
+	padding: 3px 10px;
+	letter-spacing: 0.3px;
 }
 
 @layer base {

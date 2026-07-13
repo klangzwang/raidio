@@ -4,7 +4,9 @@ import { ChevronUp, ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ConfigManager } from '../lib/ConfigManager';
 import { Controller } from '../controller';
+
 import * as Tone from 'tone';
+import { TabTitle } from '@/components/TabTitle';
 
 interface VoicePresetAccordionProps {
     presets: VoicePreset[];
@@ -217,24 +219,65 @@ export function PresetsTab() {
         }
     };
 
+    // return (
+    //     <TabTitle name="PRESETS">
+
+    //         <div className="flex w-full font-black text-[2.1rem] tracking-tighter text-[#f9eedf] scale-y-[1.1] translate-x-3 translate-y-4">
+    //             PRESETS
+    //         </div>
+
+    //         <div className="flex grow bg-[#333333]/80 w-full rounded-lg border border-[#777777]">
+
+    //             <div className="flex flex-col w-full h-full">
+
+    //                 <div className="flex flex-col grow w-full h-full">
+
+    //                     <div className="flex flex-col grow w-full h-full">
+
+    //                         <div className="flex grow w-full h-full">
+    //                         </div>
+
+    //                         <div className="flex w-full h-auto">
+    //                         </div>
+
+    //                     </div>
+
+    //                     {/* <div className="flex grow bg-[#333333]/80 w-full rounded-lg border border-[#777777]">
+    //                         <div className="flex w-full h-auto p-4 pt-16">
+    //                             <VoicePresetAccordion
+    //                                 presets={presets}
+    //                                 selectedPresetId={selectedPresetId}
+    //                                 onSelectPreset={handleSelectPreset}
+    //                                 onEnabledPreset={togglePreset}
+    //                                 isPresetEnabled={isPresetActive}
+    //                             />
+    //                         </div>
+    //                     </div> */}
+
+    //                 </div>
+
+    //                 <div className="flex w-full h-16 pl-0.5 pr-0.5 pb-0.5">
+
+    //                     <div className="flex flex-row w-full">
+    //                     </div>
+
+    //                 </div>
+
+    //             </div>
+    //         </div>
+
+    //     </TabTitle>
+    // );
+
     return (
-        <div className="flex flex-col w-screen h-screen p-4">
-
-            <div className="flex w-full font-black text-[2.1rem] tracking-tighter text-[#f9eedf] scale-y-[1.1] translate-x-3 translate-y-4">
-                PRESETS
-            </div>
-
-            <div className="flex grow bg-[#333333]/80 w-full rounded-lg border border-[#777777]">
-                <div className="flex w-full h-auto p-4 pt-16">
-                    <VoicePresetAccordion
-                        presets={presets}
-                        selectedPresetId={selectedPresetId}
-                        onSelectPreset={handleSelectPreset}
-                        onEnabledPreset={togglePreset}
-                        isPresetEnabled={isPresetActive}
-                    />
-                </div>
-            </div>
-        </div>
+        <TabTitle
+            name='PRESETS'
+            Content={() => {
+                return (
+                    <div className="flex w-full h-full">
+                    </div> 
+                );
+            }}
+        />
     );
 }

@@ -4,11 +4,10 @@ use std::sync::{Arc, Mutex};
 use tauri::{Builder, Emitter, Manager, Wry};
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    AdjustWindowRectEx, EnumWindows, GetForegroundWindow, GetSystemMetrics, GetWindow,
-    GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowTextW, IsHungAppWindow,
-    IsIconic, IsWindow, IsWindowVisible, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, SM_CXSCREEN,
-    SM_CYSCREEN, SW_SHOWMAXIMIZED, WINDOWPLACEMENT, WINDOW_EX_STYLE, WINDOW_STYLE, WS_CAPTION,
-    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_THICKFRAME,
+    AdjustWindowRectEx, EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongPtrW,
+    GetWindowRect, GetWindowTextW, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible,
+    SetForegroundWindow, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
 /// Wrapper um HWND, damit er über thread-Grenzen (Send) transportiert werden kann.
@@ -24,8 +23,6 @@ impl SendableHwnd {
 
 #[derive(Clone, serde::Serialize, PartialEq)]
 pub struct GameWindowMetrics {
-    pub is_fullscreen: bool,
-    pub is_borderless_fullscreen: bool,
     pub x: i32,
     pub y: i32,
     pub width: u32,
@@ -34,6 +31,7 @@ pub struct GameWindowMetrics {
     pub is_focused: bool,
     pub is_minimized: bool,
     pub is_rendering: bool,
+    pub is_windowed: bool,
 }
 
 pub type SharedWindowMetrics = Arc<Mutex<Option<GameWindowMetrics>>>;
@@ -80,36 +78,12 @@ fn get_window_metrics(hwnd: HWND) -> Option<GameWindowMetrics> {
         let foreground = GetForegroundWindow();
         let is_focused = foreground == hwnd;
 
-        let mut placement = WINDOWPLACEMENT {
-            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
-            ..Default::default()
-        };
-        let is_maximized = if GetWindowPlacement(hwnd, &mut placement).is_ok() {
-            placement.showCmd == SW_SHOWMAXIMIZED.0 as u32
-        } else {
-            false
-        };
-
-        // Bildschirmauflösung ermitteln, um "echtes" Vollbild
-        // (Fenstergröße == Bildschirmgröße) zu erkennen.
-        let (screen_w, screen_h) = primary_screen_size();
-        let covers_screen = width >= screen_w && height >= screen_h;
-
-        // Fensterstil prüfen: kein Rahmen/Titelleiste => randlos.
-        let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-        let has_caption = (style & WS_CAPTION.0) != 0;
-        let has_thickframe = (style & WS_THICKFRAME.0) != 0;
-        let is_borderless = !has_caption && !has_thickframe;
-
-        let is_borderless_fullscreen = is_borderless && covers_screen;
-        let is_fullscreen = is_maximized || covers_screen;
-
         let is_hung = IsHungAppWindow(hwnd).as_bool();
         let is_rendering = is_visible && width > 100 && height > 100 && !is_hung;
 
+        let is_windowed = height < 1080;
+
         return Some(GameWindowMetrics {
-            is_fullscreen,
-            is_borderless_fullscreen,
             x: client_left,
             y: client_top,
             width,
@@ -118,25 +92,39 @@ fn get_window_metrics(hwnd: HWND) -> Option<GameWindowMetrics> {
             is_focused,
             is_minimized,
             is_rendering,
+            is_windowed,
         });
     }
 }
 
-unsafe fn primary_screen_size() -> (u32, u32) {
-    let w = GetSystemMetrics(SM_CXSCREEN).max(0) as u32;
-    let h = GetSystemMetrics(SM_CYSCREEN).max(0) as u32;
-    (w, h)
-}
+// fn force_focus_window(hwnd: HWND) {
+//     unsafe {
+//         let _ = BringWindowToTop(hwnd);
+//         let _ = SetForegroundWindow(hwnd);
+//     }
+// }
 
-fn start_window_tracking(windows: Vec<tauri::WebviewWindow>, shared_metrics: SharedWindowMetrics) {
+fn start_window_tracking(window: tauri::WebviewWindow, shared_metrics: SharedWindowMetrics) {
     tauri::async_runtime::spawn(async move {
-        // HWND ist nicht Send (roher Pointer), daher als usize speichern
         let mut target_hwnd: Option<SendableHwnd> = None;
         let mut last_metrics: Option<GameWindowMetrics> = None;
         let mut rendering_event_fired = false;
 
+        const IDLE_DELAY: u64 = 250; // Wenn das Spiel unberührt im Hintergrund liegt
+        const ACTIVE_DELAY: u64 = 100; // Normales Tracking-Intervall
+        const HIGH_PERF_DELAY: u64 = 16; // 60Hz-Modus für butterweiches Tracking bei Bewegung/Resize
+
+        let mut current_delay = ACTIVE_DELAY;
+        let mut high_perf_cooldown = 0u8; // Hält den High-Perf-Modus für ein paar Ticks aktiv
+
+        // let _ = window.show();
+        // let _ = window.set_focus();
+        // let _ = window.hide();
+
         loop {
-            tokio::time::sleep(tokio::time::Duration::from_millis(160)).await;
+            tokio::time::sleep(tokio::time::Duration::from_millis(current_delay)).await;
+
+            // println!("[Raidio-Tracker] Info -> current_delay:{}", current_delay);
 
             if target_hwnd.is_none() {
                 target_hwnd =
@@ -147,6 +135,7 @@ fn start_window_tracking(windows: Vec<tauri::WebviewWindow>, shared_metrics: Sha
                         let mut lock = shared_metrics.lock().unwrap();
                         *lock = None;
                     }
+                    current_delay = IDLE_DELAY;
                     continue;
                 }
             }
@@ -167,11 +156,8 @@ fn start_window_tracking(windows: Vec<tauri::WebviewWindow>, shared_metrics: Sha
                         let mut lock = shared_metrics.lock().unwrap();
                         *lock = None;
                     }
-                    for window in &windows {
-                        let _ = window.emit("window-opened", false);
-                        let _ = window.emit("window-closed", ());
-                        let _ = window.hide();
-                    }
+                    let _ = window.hide();
+                    current_delay = IDLE_DELAY;
                     continue;
                 }
 
@@ -184,53 +170,91 @@ fn start_window_tracking(windows: Vec<tauri::WebviewWindow>, shared_metrics: Sha
                     if metrics.is_rendering && !rendering_event_fired {
                         rendering_event_fired = true;
                         println!("[Raidio-Tracker] MATCH! Spiel rendert vollständig. Schieße Event 'game-rendering-started'.");
-                        for window in &windows {
-                            let _ = window.emit("game-rendering-started", &metrics);
-                        }
+                        let _ = window.emit("game-rendering-started", &metrics);
                     }
+
+                    // --- DYNAMISCHE TICK-RATE BERECHNUNG ---
+                    if let Some(ref last) = last_metrics {
+                        // Haben sich Position oder Dimensionen verändert?
+                        let geometry_changed = last.x != metrics.x
+                            || last.y != metrics.y
+                            || last.width != metrics.width
+                            || last.height != metrics.height;
+
+                        if geometry_changed {
+                            // Fenster bewegt sich! Setze Cooldown zurück und gib Kette.
+                            high_perf_cooldown = 10; // Bleibe mindestens 10 Ticks im High-Perf-Modus
+                            current_delay = HIGH_PERF_DELAY;
+                        } else if high_perf_cooldown > 0 {
+                            // Bewegung vorbei, aber wir warten den Cooldown ab
+                            high_perf_cooldown -= 1;
+                            current_delay = HIGH_PERF_DELAY;
+                        } else if !metrics.is_focused || metrics.is_minimized {
+                            // Spiel tabbed out oder minimiert -> Maximale Entspannung für die CPU
+                            current_delay = IDLE_DELAY;
+                        } else {
+                            // Spiel läuft im Fokus, bewegt sich aber nicht
+                            current_delay = ACTIVE_DELAY;
+                        }
+                    } else {
+                        current_delay = ACTIVE_DELAY;
+                    }
+                    // ----------------------------------------
 
                     if last_metrics.as_ref() != Some(&metrics) {
                         if metrics.width > 0 {
-                            for window in &windows {
-                                let _ = window.emit("window-opened", true);
-                            }
+                            // let _ = window.emit("window-opened", true);
 
                             println!(
-                                "[Raidio-Tracker] Info -> x:{}, y:{}, w:{}, h:{}, is_focused:{}, is_minimized:{}, is_visible:{}",
-                                metrics.x, metrics.y, metrics.width, metrics.height, metrics.is_focused, metrics.is_minimized, metrics.is_visible
+                                "[Raidio-Tracker] Info -> x:{}, y:{}, w:{}, h:{}, is_focused:{}, is_minimized:{}, is_visible:{}, is_rendering:{}, is_windowed:{}",
+                                metrics.x,
+                                metrics.y,
+                                metrics.width,
+                                metrics.height,
+                                metrics.is_focused,
+                                metrics.is_minimized,
+                                metrics.is_visible,
+                                metrics.is_rendering,
+                                metrics.is_windowed
                             );
 
-                            if metrics.is_visible && metrics.is_focused && !metrics.is_minimized {
-                                // println!(
-                                //     "[Raidio-Tracker] Update Metriken für alle Overlays -> x:{}, y:{}, w:{}, h:{}",
-                                //     metrics.x, metrics.y, metrics.width, metrics.height
-                                // );
+                            // if !window.is_focused().expect("REASON") {
+                            //     if !metrics.is_focused {
+                            //         println!("[Raidio-Tracker] Overlay not focused nor GameWindow focused. Verstecke alle Overlays.");
+                            //         if window.is_visible().expect("REASON") {
+                            //             let _ = window.hide();
+                            //         }
+                            //     } else {
+                            //         let _ = window.show();
+                            //         let _ = window.set_focus();
+                            //     }
+                            // }
 
-                                for window in &windows {
-                                    let _ = window.set_size(tauri::Size::Physical(
-                                        tauri::PhysicalSize {
-                                            width: metrics.width as u32,
-                                            height: metrics.height as u32,
-                                        },
-                                    ));
+                            // if metrics.is_minimized {
+                            //     println!("[Raidio-Tracker] Fenster minimiert/unsichtbar. Verstecke alle Overlays.");
+                            //     let _ = window.hide();
+                            // }
 
-                                    let _ = window.set_position(tauri::Position::Physical(
-                                        tauri::PhysicalPosition {
-                                            x: metrics.x,
-                                            y: metrics.y,
-                                        },
-                                    ));
+                            // let _ = window.set_ignore_cursor_events(true);
 
-                                    if !window.is_visible().expect("REASON") {
-                                        let _ = window.show();
-                                    }
+                            if metrics.is_focused {
+                                let _ =
+                                    window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
+                                        width: metrics.width as u32,
+                                        height: metrics.height as u32,
+                                    }));
 
-                                    // let _ = window.emit("game-status-changed", metrics.clone());
-                                }
+                                let _ = window.set_position(tauri::Position::Physical(
+                                    tauri::PhysicalPosition {
+                                        x: metrics.x,
+                                        y: metrics.y,
+                                    },
+                                ));
                             } else {
-                                println!("[Raidio-Tracker] Fenster minimiert/unsichtbar. Verstecke alle Overlays.");
-                                for window in &windows {
-                                    let _ = window.hide();
+                                if !window.is_focused().expect("REASON") {
+                                    unsafe {
+                                        let _ = SetForegroundWindow(hwnd);
+                                    }
                                 }
                             }
                         }
@@ -249,11 +273,9 @@ fn start_window_tracking(windows: Vec<tauri::WebviewWindow>, shared_metrics: Sha
                         *lock = None;
                     }
 
-                    for window in &windows {
-                        let _ = window.emit("window-opened", false);
-                        let _ = window.emit("window-closed", ());
-                        let _ = window.hide();
-                    }
+                    let _ = window.hide();
+
+                    current_delay = IDLE_DELAY;
                 }
             }
         }
@@ -275,26 +297,13 @@ pub fn init_state(builder: Builder<Wry>) -> Builder<Wry> {
     builder.manage(shared_metrics)
 }
 
-pub fn start_tracking(app_handle: &tauri::AppHandle, window_labels: &[&str]) {
-    let mut tracked_windows = Vec::new();
-
-    for label in window_labels {
-        if let Some(win) = app_handle.get_webview_window(label) {
-            tracked_windows.push(win);
-        } else {
-            println!(
-                "[Raidio-Tracker] WARNUNG: Overlay-Fenster '{}' konnte nicht gefunden werden!",
-                label
-            );
-        }
-    }
-
-    if !tracked_windows.is_empty() {
+pub fn start_tracking(app_handle: &tauri::AppHandle) {
+    if let Some(win) = app_handle.get_webview_window("overlay") {
         let shared_metrics = app_handle.state::<SharedWindowMetrics>().inner().clone();
-        start_window_tracking(tracked_windows, shared_metrics);
+        start_window_tracking(win, shared_metrics);
     } else {
         println!(
-            "[Raidio-Tracker] FEHLER: Keine gültigen Overlay-Fenster für das Tracking gefunden!"
+            "[Raidio-Tracker] FEHLER: Kein gültiges Overlay-Fenster für das Tracking gefunden!"
         );
     }
 }
@@ -309,18 +318,21 @@ fn get_window_from_taskbar(win_name: &str) -> Option<HWND> {
     for (hwnd, title) in windows {
         let cleaned_title = clean_string(&title);
 
-        // if cleaned_title.contains("ARC") || title.contains("ARC") {
-        //     println!(
-        //         "[Taskleiste] Match-Versuch: Original='{}' -> Bereinigt='{}'",
-        //         title, cleaned_title
-        //     );
-        // }
+        if cleaned_title.contains("Minecraft") || title.contains("Minecraft") {
+            // println!(
+            //     "[Taskleiste] Match-Versuch: Original='{}' -> Bereinigt='{}'",
+            //     title, cleaned_title
+            // );
+            // unsafe {
+            //     let _ = SetForegroundWindow(hwnd);
+            // }
+            return Some(hwnd);
+        }
 
         if cleaned_title == cleaned_target {
-            // println!(
-            //     "[Taskleiste] Fenster erfolgreich gematcht! HWND: '{}'",
-            //     hwnd
-            // );
+            // unsafe {
+            //     let _ = SetForegroundWindow(hwnd);
+            // }
             return Some(hwnd);
         }
     }
@@ -380,6 +392,11 @@ unsafe extern "system" fn enum_taskbar_callback(hwnd: HWND, lparam: LPARAM) -> B
     let title = OsString::from_wide(&buffer[..length as usize])
         .to_string_lossy()
         .into_owned();
+
+    // println!(
+    //     "[Taskleiste] Gefundenes Fenster -> HWND: {:?}, Titel: '{}'",
+    //     hwnd, title
+    // );
 
     let windows = &*(lparam.0 as *const Mutex<Vec<(HWND, String)>>);
 

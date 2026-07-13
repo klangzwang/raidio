@@ -5,8 +5,10 @@ import { AudioManager } from '../lib/AudioManager';
 import { listen } from '@tauri-apps/api/event';
 import { OWAudioUtils } from '../lib/utils';
 import { Controller } from '../controller';
+import { Knob } from "components/controls/Knob";
+import { AnimatePresence, motion, Variants } from "framer-motion";
 
-function GridCell({ level, index, currentLevel, selectedDeviceId }: { level: number, index: number, currentLevel: number, selectedDeviceId: string | null }) {
+function GridCell({ level, index, currentLevel, selectedDeviceId, volume, pitch }: { level: number, index: number, currentLevel: number, selectedDeviceId: string, volume: number, pitch: number | null }) {
 
     const [config, setConfig] = useState<GridButtonConfig>({ soundData: null, soundName: null, hotkey: `Numpad${index + 1}` });
     const [isAssigningHotkey, setIsAssigningHotkey] = useState(false);
@@ -77,7 +79,7 @@ function GridCell({ level, index, currentLevel, selectedDeviceId }: { level: num
     const playSound = async () => {
         if (objectUrl && selectedDeviceId) {
             const audio = AudioManager.getInstance();
-            await audio.playMp3(objectUrl, selectedDeviceId);
+            await audio.playMp3(objectUrl, selectedDeviceId, volume, pitch);
         }
     };
 
@@ -130,34 +132,17 @@ function GridCell({ level, index, currentLevel, selectedDeviceId }: { level: num
         audio.play().catch(error => console.error("Audio konnte nicht abgespielt werden:", error));
     };
 
-    // const [isGameRunning, setIsGameRunning] = useState(false);
-
-    // useEffect(() => {
-    //     const isRunning = async () => {
-    //         await listen('window-opened', (event) => {
-    //             setIsGameRunning(true);
-    //         });
-    //         await listen('window-closed', (event) => {
-    //             setIsGameRunning(false);
-    //         });
-    //     }
-    //     isRunning();
-    // }, [isGameRunning]);
-
     return (
         <div
-            className={`relative group aspect-square flex flex-col items-center justify-center
+            className={`relative group flex flex-col items-center justify-center w-full h-full
         ${config.soundData ? "bg-[#aaaaaa]" : "bg-[#555555]"} hover:bg-[#ffbc13] transition-colors
         ${!isRightCol ? 'border-r-2 border-black' : ''}
         ${!isBottomRow ? 'border-b-2 border-black' : ''}
-        ${index === 0 ? 'rounded-tl-lg' : ''}
-        ${index === 2 ? 'rounded-tr-lg' : ''}
-        ${index === 6 ? 'rounded-bl-lg' : ''}
-        ${index === 8 ? 'rounded-br-lg' : ''}
       `}
         >
             <button
-                className="absolute inset-0 w-full h-full flex flex-col items-center justify-center focus:outline-none outline-none z-0 active:bg-[#dca620]"
+                // className={`absolute inset-0 w-full h-full flex flex-col items-center justify-center focus:outline-none outline-none z-0 active:bg-[#dca620] ${config.soundData ? 'bg-gradient-to-b from-neutral-100 to-neutral-300 rounded shadow-inner border border-neutral-400' : ''} `}
+                className={`absolute inset-0 w-full h-full flex flex-col items-center justify-center focus:outline-none outline-none z-0 active:bg-[#dca620] `}
                 onClick={playSound}
                 onMouseEnter={playRandomSound}
             >
@@ -198,9 +183,48 @@ function GridCell({ level, index, currentLevel, selectedDeviceId }: { level: num
     );
 }
 
+// Slot Machine Animation Variants mit korrektem TypeScript Interface
+const slotVariants: Variants = {
+    enter: (custom: { direction: number; colIndex: number }) => ({
+        rotateX: custom.direction > 0 ? -80 : 80,
+        y: custom.direction > 0 ? "-50%" : "50%",
+        z: -150,
+        opacity: 0,
+        filter: "blur(6px)",
+    }),
+    center: (custom: { direction: number; colIndex: number }) => ({
+        rotateX: 0,
+        y: "0%",
+        z: 0,
+        opacity: 1,
+        filter: "blur(0px)",
+        transition: {
+            delay: custom.colIndex * 0.1,
+            duration: 0.5,
+            type: "spring",
+            bounce: 0.35
+        }
+    }),
+    exit: (custom: { direction: number; colIndex: number }) => ({
+        rotateX: custom.direction > 0 ? 80 : -80,
+        y: custom.direction > 0 ? "50%" : "-50%",
+        z: -150,
+        opacity: 0,
+        filter: "blur(6px)",
+        transition: {
+            delay: custom.colIndex * 0.1,
+            duration: 0.4,
+            ease: "backIn"
+        }
+    })
+};
+
 export function BoardTab() {
 
+    const [knobVolumeVal, setKnobVolumeVal] = useState(1.0);
+    const [knobPitchVal, setKnobPitchVal] = useState(1.0);
     const [currentLevel, setCurrentLevel] = useState<number>(ConfigManager.loadCurrentLevel());
+    const [direction, setDirection] = useState<number>(1); // 1 = Next, -1 = Prev
 
     useEffect(() => {
         const refresh = () => setCurrentLevel(ConfigManager.loadCurrentLevel());
@@ -225,71 +249,217 @@ export function BoardTab() {
     }, []);
 
     return (
-        <div className="flex flex-col w-screen h-screen p-4">
+        <>
+            {/* <div className="absolute w-full h-full left-0 top-20 px-8 pointer-events-none z-20">
+                <div className="flex w-full h-6 bg-[#888888]/80 [mask-image:linear-gradient(to_top,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_100%)]" />
+                <div className="flex w-full h-6 bg-[#888888]/40 [mask-image:linear-gradient(to_bottom,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_100%)] mt-auto" />
+            </div> */}
 
-            <div className="flex w-full font-black text-[2.1rem] tracking-tighter text-[#f9eedf] scale-y-[1.1] translate-x-3 translate-y-4">
-                SOUNDBOARD
-            </div>
+            <AnimatePresence>
+                <motion.div
+                    initial={{
+                        x: "-400px",
+                        opacity: 0,
+                    }}
+                    animate={{
+                        x: 0,
+                        opacity: 1,
+                    }}
+                    exit={{
+                        x: '100%',
+                        opacity: 0,
+                    }}
+                    transition={{
+                        // x: {
+                            // type: "spring",
+                            // stiffness: 800,
+                            // damping: 30
+                        // },
+                        duration: 0.4,
+                        opacity: {
+                            duration: 0.2
+                        },
+                        // ease: "easeInOut"
+                    }}
+                    className="absolute -left-[300px] top-[0px] [mask-image:linear-gradient(to_right,rgba(0,0,0,0)_50%,rgba(0,0,0,1)_100%)] pointer-events-none"
+                >
+                    <motion.div
+                        animate={{
+                            rotate: 360,
+                        }}
+                        transition={{
+                            duration: 60,
+                            repeat: Infinity,
+                            ease: "linear",
+                        }}
+                        style={{
+                            opacity: 0.05,
+                        }}
+                    >
+                        <img src="img/load.png" className="w-[600px] h-[600px]" />
+                    </motion.div>
+                </motion.div>
 
-            <div className="flex grow bg-[#333333]/80 w-full rounded-lg border border-[#777777]">
+                <motion.div
+                    initial={{
+                        x: "-400px",
+                        opacity: 0,
+                    }}
+                    animate={{
+                        x: 0,
+                        opacity: 1,
+                    }}
+                    exit={{
+                        x: '100%',
+                        opacity: 0,
+                    }}
+                    transition={{
+                        x: {
+                            type: "spring",
+                            stiffness: 400,
+                            damping: 30,
+                        },
+                        duration: 1.45,
+                        opacity: {
+                            duration: 1.0
+                        },
+                        ease: "easeInOut"
+                    }}
+                    className="flex flex-col w-full h-full"
+                >
+                    <div className="flex bg-[#777777]/20 w-full border-l border-r border-t border-[#444444] rounded-tl-lg rounded-tr-3xl justify-end">
 
-                <div className="flex flex-col w-full h-full">
+                        <div className="flex flex-row">
 
-                    <div className="flex w-full h-full">
-                        {/* <SetExporter /> */}
-                    </div>
+                            <div className="flex grow font-black text-[2.1rem] tracking-tighter text-[#f9eedf] scale-y-[1.1] translate-x-5 -translate-y-5">
+                                <motion.div
+                                    initial={{ 
+                                        filter: 'blur(10px)' 
+                                    }}
+                                    animate={{ 
+                                        opacity: [0, 0.5, 1], 
+                                        filter: 'blur(0px)' 
+                                    }}
+                                    transition={{
+                                        duration: 0.5,
+                                        ease: "easeInOut"
+                                    }}
+                                >
+                                    SOUNDBOARD
+                                </motion.div>
+                            </div>
 
-                    <div className="flex grow w-full h-full p-4">
-                        <div className="grid grid-cols-3 w-full">
-                            {Array.from({ length: 9 }).map((_, i) => (
-                                <GridCell
-                                    key={`${currentLevel}-${i}`}
-                                    level={currentLevel}
-                                    index={i}
-                                    currentLevel={currentLevel}
-                                    selectedDeviceId={ConfigManager.loadAudioDevice()}
-                                />
-                            ))}
+                            <div className="flex  scale-y-[1.3] translate-x-2 -translate-y-7">
+                                <motion.div
+                                    animate={{ scale: 1 }}
+                                    transition={{
+                                        duration: 1,
+                                        ease: "linear",
+                                    }}
+                                    style={{
+                                        width: 60,
+                                        height: 60,
+                                    }}
+                                >
+                                    <img src="img/lines.png" className="[mask-image:linear-gradient(to_bottom,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_100%)]" />
+                                </motion.div>
+                            </div>
+
                         </div>
+
                     </div>
 
-                    <div className="flex w-full h-48 pl-0.5 pr-0.5 pb-0.5">
+                    <div className="flex grow h-full bg-[#777777]/20 border-l border-r border-b border-[#444444] rounded-b-lg overflow-y-auto no-scrollbar">
 
-                        <div className="flex flex-row w-full h-full">
+                        <div className="flex flex-col w-full h-full px-4 pb-4">
+                            <div className="flex w-full h-6 bg-[#aaaaaa]/80 bg-gradient-to-t from-[#aaaaaa] to-transparent [mask-image:linear-gradient(to_top,rgba(0,0,0,1)_0%,rgba(0,0,0,0)_100%)]" />
 
-                            <button
-                                onClick={() => {
-                                    if (currentLevel !== 1) {
+                            <div className="flex grow w-full bg-[#aaaaaa]/80 bg-gradient-to-b from-[#aaaaaa] to-neutral-300">
+                                <div className="flex w-full aspect-square px-0.5 pt-8 overflow-hidden" style={{ perspective: "1200px" }}>
+                                    <div className="flex w-full h-full rounded-lg bg-[#aaaaaa] border border-[#333333] overflow-hidden">
+                                        {[0, 1, 2].map((colIndex) => (
+                                            <div key={`col-${colIndex}`} className="relative flex flex-col w-1/3 h-full">
+                                                <AnimatePresence mode="popLayout" custom={{ direction, colIndex }}>
+                                                    <motion.div
+                                                        key={currentLevel}
+                                                        custom={{ direction, colIndex }}
+                                                        variants={slotVariants}
+                                                        initial="enter"
+                                                        animate="center"
+                                                        exit="exit"
+                                                        className="absolute inset-0 w-full h-full flex flex-col"
+                                                        style={{ 
+                                                            transformStyle: "preserve-3d", 
+                                                            transformOrigin: "50% 50% -120px" // Verschiebt den Drehpunkt nach hinten für den Carousel-Look
+                                                        }}
+                                                    >
+                                                        {[0, 1, 2].map((rowIndex) => {
+                                                            const index = rowIndex * 3 + colIndex;
+                                                            return (
+                                                                <div key={`cell-${index}`} className="w-full h-1/3">
+                                                                    <GridCell
+                                                                        level={currentLevel}
+                                                                        index={index}
+                                                                        currentLevel={currentLevel}
+                                                                        selectedDeviceId={ConfigManager.loadAudioDevice()}
+                                                                        volume={knobVolumeVal}
+                                                                        pitch={knobPitchVal}
+                                                                    />
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </motion.div>
+                                                </AnimatePresence>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* p-1.5 shadow-[inset_0_4px_8px_rgba(0,0,0,0.4)] border-b-4 border-white/50 */}
+                            <div className="flex h-24 p-1.5 bg-neutral-200">
+                                <button
+                                    onClick={() => {
+                                        setDirection(-1);
                                         setCurrentLevel(currentLevel - 1);
                                         ConfigManager.saveCurrentLevel(currentLevel - 1);
                                         OWAudioUtils.playSound("snd/ui/click1.mp3", 0.5);
-                                    }
-                                }
-                                }
-                                className="flex w-14 h-full bg-[#ffbc13] items-center justify-center rounded-bl-lg shrink-0 hover:bg-[#ffcd14] focus:outline-none transition-colors">
-                                <ChevronLeft size={24} strokeWidth={3} className="text-[#1B1D22]" />
-                            </button>
-                            <div className="flex grow w-full h-full bg-[#f9eedf] items-center justify-center text-[18pt] font-black text-[1.1rem] tracking-tight text-[#1B1D22] border-l-2 border-r-2 border-[#000000]">
-                                SET {currentLevel}
-                            </div>
-                            <button
-                                onClick={() => {
-                                    if (currentLevel !== 9) {
+                                    }}
+                                    disabled={currentLevel === 1}
+                                    className="w-20 h-full bg-gradient-to-b from-amber-400 to-amber-500 rounded-l-lg flex items-center justify-center hover:brightness-110 active:brightness-90 disabled:opacity-50 disabled:grayscale transition-all shadow-[inset_0_2px_5px_rgba(255,255,255,0.4),0_2px_4px_rgba(0,0,0,0.4)] border-r border-amber-600 focus:outline-none"
+                                >
+                                    <ChevronLeft size={36} strokeWidth={3} className="text-amber-950" />
+                                </button>
+                                
+                                <div className="flex-1 h-full mx-1 flex flex-col items-center justify-center bg-gradient-to-b from-neutral-100 to-neutral-300 rounded shadow-inner border border-neutral-400">
+                                    <span className="text-[10px] font-bold text-neutral-500 tracking-widest uppercase">Current</span>
+                                    <span className="text-2xl font-black text-neutral-800 tracking-tighter">
+                                        SET {currentLevel}
+                                    </span>
+                                </div>
+                                
+                                <button
+                                    onClick={() => {
+                                        setDirection(1);
                                         setCurrentLevel(currentLevel + 1);
                                         ConfigManager.saveCurrentLevel(currentLevel + 1);
                                         OWAudioUtils.playSound("snd/ui/click2.mp3", 0.5);
-                                    }
-                                }
-                                }
-                                className="flex w-14 h-full bg-[#ffbc13] items-center justify-center rounded-br-lg shrink-0 hover:bg-[#ffcd14] focus:outline-none transition-colors">
-                                <ChevronRight size={24} strokeWidth={3} className="text-[#1B1D22]" />
-                            </button>
+                                    }}
+                                    disabled={currentLevel === 9}
+                                    className="w-20 h-full bg-gradient-to-b from-amber-400 to-amber-500 rounded-r-lg flex items-center justify-center hover:brightness-110 active:brightness-90 disabled:opacity-50 disabled:grayscale transition-all shadow-[inset_0_2px_5px_rgba(255,255,255,0.4),0_2px_4px_rgba(0,0,0,0.4)] border-l border-amber-600 focus:outline-none"
+                                >
+                                    <ChevronRight size={36} strokeWidth={3} className="text-amber-950" />
+                                </button>
+                            </div>
+
+                            <div className="flex w-full h-12 bg-[#ffffff]/80 bg-gradient-to-b from-neutral-300 to-transparent [mask-image:linear-gradient(to_bottom,rgba(0,0,0,1)_0%,rgba(0,0,0,0)_100%)]" />
 
                         </div>
+
                     </div>
 
-                </div>
-            </div>
-        </div>
+                </motion.div>
+            </AnimatePresence>
+        </>
     );
 }
