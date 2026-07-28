@@ -2,12 +2,14 @@ use crate::handler;
 use crate::keys;
 use crate::window;
 
+use keys::AppState;
+use std::sync::Mutex;
+
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{Builder, Manager, WebviewUrl, WebviewWindowBuilder, Wry};
 
 use serde::{Deserialize, Serialize};
-use std::sync::Mutex;
 use tauri::State;
 use voicemeeter::{types::ParameterName, VoicemeeterRemote};
 
@@ -304,6 +306,7 @@ pub fn open_overlay_window(app: &tauri::AppHandle) {
             .transparent(true)
             .always_on_top(true)
             .focusable(true)
+            .focused(false)
             .shadow(false);
 
     overlay_builder
@@ -314,6 +317,20 @@ pub fn open_overlay_window(app: &tauri::AppHandle) {
     //     let _ = win.set_ignore_cursor_events(true);
     // }
 }
+
+// pub fn open_game_window(app: &tauri::AppHandle) {
+//     let game_builder =
+//         WebviewWindowBuilder::new(app, "game", WebviewUrl::App("game.html".into()))
+//             .title("ARC Raiders")
+//             .inner_size(1280.0, 720.0)
+//             .center()
+//             .resizable(true)
+//             .visible(false);
+
+//     game_builder
+//         .build()
+//         .expect("Failed to build overlay window");
+// }
 
 // use std::process::Command;
 
@@ -329,12 +346,16 @@ pub fn start_up(builder: Builder<Wry>) -> Builder<Wry> {
     builder
         .manage(VmState(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
+            handler::open_voicemeeterpage,
+            handler::open_buymeacoffee,
             handler::close_raidio_app,
             handler::install_voicemeeter,
             keys::convert_keyboard_sav,
             keys::convert_sav_to_json,
             keys::get_key_for_action,
+            keys::set_mouse_command,
             window::get_tracked_window_metrics,
+            window::focus_game_window,
             login_voicemeeter,
             logout_voicemeeter,
             get_voicemeeter_state,
@@ -350,9 +371,12 @@ pub fn start_up(builder: Builder<Wry>) -> Builder<Wry> {
             open_tray_icon(&app_handle);
             open_raidio_window(&app_handle);
             open_overlay_window(&app_handle);
+            // open_game_window(&app_handle);
 
             window::start_tracking(&app_handle);
-            keys::start_hooks(&app_handle);
+
+            let app_state = app.state::<AppState>().mouse_cmd.clone();
+            keys::start_hooks(&app_handle, app_state);
 
             // if let Err(e) = launch_voicemeeter() {
             //     eprintln!("Voicemeeter Auto-Start fehlgeschlagen: {}", e);

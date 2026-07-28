@@ -1,9 +1,30 @@
-import { listen } from '@tauri-apps/api/event';
+import { listen, emit } from '@tauri-apps/api/event';
+import { invoke } from '@tauri-apps/api/core';
 import { AudioManager } from './lib/AudioManager';
 import { ConfigManager } from './lib/ConfigManager';
 import { OWAudioUtils } from './lib/utils';
 
-export type HotkeyAction = 'radial' | 'mute' | 'next' | 'prev';
+export type HotkeyAction = 'radial' | 'mute' | 'voice' | 'next' | 'prev';
+
+export enum WorkingMode {
+    None = "None",
+    MoveToLocation = "MoveToLocation",
+    MoveToAABB = "MoveToAABB",
+    MoveToLocations = "MoveToLocations"
+}
+
+export interface AABB {
+    min_x: number;
+    max_x: number;
+    min_y: number;
+    max_y: number;
+}
+
+export interface MoveStation {
+    aabb: AABB;
+    click_press: boolean;
+    click_release: boolean;
+}
 
 export class Controller {
     private static instance: Controller;
@@ -12,16 +33,18 @@ export class Controller {
     private hasKeyCooldown: boolean;
     private isAssigningHotkey: boolean;
     private assigningAction: HotkeyAction | null;
+    private allHotkeysMuted: boolean;
 
     public readonly maxPages: number;
 
     private constructor() {
         this.activePage = 0;
-        this.maxPages = 3;
+        this.maxPages = 5;
         this.hasIntroPlayed = false;
         this.hasKeyCooldown = false;
         this.isAssigningHotkey = false;
         this.assigningAction = null;
+        this.allHotkeysMuted = true;
     };
 
     public static getInstance(): Controller {
@@ -38,7 +61,7 @@ export class Controller {
     }
 
     public getIsAssigningHotkey() { return this.isAssigningHotkey; }
-    
+
     public startAssigningHotkey(action: HotkeyAction) {
         this.isAssigningHotkey = true;
         this.assigningAction = action;
@@ -50,15 +73,14 @@ export class Controller {
         this.isAssigningHotkey = false;
         this.assigningAction = null;
         window.dispatchEvent(new CustomEvent('hotkey-assign-cancelled'));
-        
-        // Cooldown auch beim Abbrechen, damit z.B. Escape nicht versehentlich das Menü blättert
+
         setTimeout(() => {
             this.hasKeyCooldown = false;
         }, 300);
     }
 
     public getHasIntroPlayed() { return this.hasIntroPlayed; }
-    
+
     public async run() {
         setTimeout(() => {
             this.hasIntroPlayed = true;
@@ -76,13 +98,60 @@ export class Controller {
         (async () => {
             const uPress = await listen<string>('global-key-press', (event) => {
 
-                if (this.hasKeyCooldown)
+                const key = event.payload as string;
+
+                console.log(`Global key pressed: ${key}`);
+
+                // 1. Abfangen der Tasten beim Binden ÜBER DEN GLOBALEN HOOK!
+                if (this.isAssigningHotkey && this.assigningAction) {
+                    if (key === 'Escape' || key === 'Tab' || !key) {
+                        this.cancelAssigningHotkey();
+                        return;
+                    }
+
+                    const allKeys = [
+                        ConfigManager.loadRadialMenuKey(),
+                        ConfigManager.loadMuteKey(),
+                        ConfigManager.loadNextSetKey(),
+                        ConfigManager.loadPrevSetKey(),
+                        ConfigManager.loadVoiceKey()
+                    ].filter(Boolean);
+
+                    if (allKeys.includes(key)) {
+                        alert(`The key "${key}" is already assigned!`);
+                        this.cancelAssigningHotkey();
+                        return;
+                    }
+
+                    if (this.assigningAction === 'radial') ConfigManager.saveRadialMenuKey(key);
+                    if (this.assigningAction === 'mute') ConfigManager.saveMuteKey(key);
+                    if (this.assigningAction === 'next') ConfigManager.saveNextSetKey(key);
+                    if (this.assigningAction === 'prev') ConfigManager.savePrevSetKey(key);
+                    if (this.assigningAction === 'voice') ConfigManager.saveVoiceKey(key);
+
+                    window.dispatchEvent(new CustomEvent('hotkey-assigned', {
+                        detail: { action: this.assigningAction, key: key }
+                    }));
+
+                    this.hasKeyCooldown = true;
+                    this.isAssigningHotkey = false;
+                    this.assigningAction = null;
+
+                    setTimeout(() => {
+                        this.hasKeyCooldown = false;
+                    }, 300);
+
                     return;
-                if (this.isAssigningHotkey)
+                }
+
+                if (this.allHotkeysMuted)
                     return;
 
+                if (this.hasKeyCooldown)
+                    return;
+
+                // 2. Normale Hotkey Aktionen
                 const audio = AudioManager.getInstance();
-                const key = event.payload as string;
 
                 if (key === ConfigManager.loadMuteKey()) {
                     this.hasKeyCooldown = true;
@@ -92,8 +161,6 @@ export class Controller {
                     setTimeout(() => {
                         this.hasKeyCooldown = false;
                     }, 200);
-                } else if (key === ConfigManager.loadRadialMenuKey()) {
-                    window.dispatchEvent(new CustomEvent('radial-menu-open'));
                 } else if (key === ConfigManager.loadNextSetKey() && ConfigManager.loadCurrentLevel() !== 9) {
                     this.hasKeyCooldown = true;
                     ConfigManager.saveCurrentLevel(ConfigManager.loadCurrentLevel() + 1);
@@ -110,8 +177,71 @@ export class Controller {
                     setTimeout(() => {
                         this.hasKeyCooldown = false;
                     }, 200);
+                } else if (key === ConfigManager.loadRadialMenuKey()) {
+                    this.hasKeyCooldown = true;
+                    emit('radial-changed');
+                    OWAudioUtils.playSound("snd/ui/click1.mp3", 0.5);
+                    setTimeout(() => {
+                        this.hasKeyCooldown = false;
+                    }, 200);
+                } else if (key === ConfigManager.loadVoiceKey()) {
+                    this.hasKeyCooldown = true;
+                    emit('voice-changed');
+                    OWAudioUtils.playSound("snd/ui/click1.mp3", 0.5);
+                    setTimeout(() => {
+                        this.hasKeyCooldown = false;
+                    }, 200);
+                } else if (key === 'KeyU') {
+
+                    this.hasKeyCooldown = true;
+                    invoke('set_mouse_command', {
+                        cmd: {
+                            mode: WorkingMode.MoveToAABB,
+                            aabb: { min_x: 1488, max_x: 1856, min_y: 880, max_y: 952 },
+                            stations: null
+                        }
+                    }).then(() => {
+                        console.log("Command MoveToAABB Backend.");
+                    }).catch(console.error);
+                    setTimeout(() => { this.hasKeyCooldown = false; }, 300);
+
+                } else if (key === 'KeyI') {
+
+                    this.hasKeyCooldown = true;
+                    const myStations: MoveStation[] = [
+                        { aabb: { min_x: 693, max_x: 996, min_y: 609, max_y: 808 }, click_press: true, click_release: false },
+                        { aabb: { min_x: 1359, max_x: 1451, min_y: 275, max_y: 367 }, click_press: false, click_release: true },
+                        { aabb: { min_x: 1505, max_x: 1599, min_y: 273, max_y: 369 }, click_press: true, click_release: false },
+                        { aabb: { min_x: 1358, max_x: 1451, min_y: 484, max_y: 576 }, click_press: false, click_release: true },
+                    ];
+                    invoke('set_mouse_command', {
+                        cmd: {
+                            mode: WorkingMode.MoveToLocations,
+                            aabb: null,
+                            stations: myStations
+                        }
+                    }).then(() => {
+                        console.log("Command MoveToLocations (Route via AABBs) Backend.");
+                    }).catch(console.error);
+                    setTimeout(() => { this.hasKeyCooldown = false; }, 300);
+
+                } else if (key === 'KeyO') {
+
+                    this.hasKeyCooldown = true;
+                    invoke('set_mouse_command', {
+                        cmd: {
+                            mode: WorkingMode.MoveToLocation,
+                            aabb: { min_x: 320, max_x: 340, min_y: 980, max_y: 1000 },
+                            stations: null
+                        }
+                    }).then(() => {
+                        console.log("Command MoveToLocation (Single via AABB) Backend.");
+                    }).catch(console.error);
+                    setTimeout(() => { this.hasKeyCooldown = false; }, 300);
+
                 }
             });
+
             if (!active) {
                 uPress();
             } else {
@@ -119,73 +249,16 @@ export class Controller {
             }
         })();
 
-        (async () => {
-            const uRelease = await listen<string>('global-key-release', (event) => {
-                const key = event.payload as string;
-                if (key === ConfigManager.loadRadialMenuKey()) {
-                    window.dispatchEvent(new CustomEvent('radial-menu-close'));
-                }
-            });
-            if (!active) {
-                uRelease();
-            } else {
-                unlistenRelease = uRelease;
-            }
-        })();
-
         const handleKeyDown = (e: KeyboardEvent) => {
-            
+
             if (e.code === 'Tab' || e.code === 'Escape') {
                 e.preventDefault();
             }
 
-            // Abfangen der Zuweisung, bevor normales Paging greift
-            if (this.isAssigningHotkey && this.assigningAction) {
-                e.preventDefault();
-                
-                if (e.code === 'Escape' || e.code === 'Tab' || !e.code) {
-                    this.cancelAssigningHotkey();
-                    return;
-                }
-                
-                const allKeys = [
-                    ConfigManager.loadRadialMenuKey(),
-                    ConfigManager.loadMuteKey(),
-                    ConfigManager.loadNextSetKey(),
-                    ConfigManager.loadPrevSetKey()
-                ].filter(Boolean);
-
-                if (allKeys.includes(e.code)) {
-                    alert(`The key "${e.code}" is already assigned!`);
-                    this.cancelAssigningHotkey();
-                    return;
-                }
-
-                if (this.assigningAction === 'radial') ConfigManager.saveRadialMenuKey(e.code);
-                if (this.assigningAction === 'mute') ConfigManager.saveMuteKey(e.code);
-                if (this.assigningAction === 'next') ConfigManager.saveNextSetKey(e.code);
-                if (this.assigningAction === 'prev') ConfigManager.savePrevSetKey(e.code);
-                
-                window.dispatchEvent(new CustomEvent('hotkey-assigned', { 
-                    detail: { action: this.assigningAction, key: e.code } 
-                }));
-
-                // FIX: Cooldown aktivieren, um nachlaufende Tauri-Events derselben Taste zu blockieren
-                this.hasKeyCooldown = true;
-                this.isAssigningHotkey = false;
-                this.assigningAction = null;
-                
-                setTimeout(() => {
-                    this.hasKeyCooldown = false;
-                }, 300);
-
-                return;
-            }
-
             if (this.hasKeyCooldown) return;
-            
+
+            // Wenn wir binden, feuert der globale Hook. Wir blockieren hier nur das DOM ab.
             if (this.isAssigningHotkey) {
-                this.cancelAssigningHotkey();
                 return;
             }
 
@@ -216,7 +289,7 @@ export class Controller {
 
         window.addEventListener('keydown', handleKeyDown);
         window.addEventListener('mousedown', handleMouseDown);
-        
+
         return () => {
             active = false;
             unlistenPress?.();

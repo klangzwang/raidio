@@ -174,3 +174,59 @@
 .hotkey-label-fade {
 	transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out;
 }
+
+/* Das Haupt-Fenster (Popover) anpassen: Dunkler Hintergrund, abgerundete Ecken */
+.raidio-custom-tour-theme.driver-popover {
+    @apply bg-zinc-800 border border-zinc-700 rounded-xl shadow-2xl text-zinc-200 p-5;
+    font-family: inherit;
+}
+
+/* Der Titel */
+.raidio-custom-tour-theme .driver-popover-title {
+    @apply text-xl font-bold text-white mb-2 tracking-wide;
+}
+
+/* Die Beschreibungstexte */
+.raidio-custom-tour-theme .driver-popover-description {
+    @apply text-sm text-zinc-400 leading-relaxed;
+}
+
+/* Der Footer-Bereich (Trennlinie zu den Buttons) */
+.raidio-custom-tour-theme .driver-popover-footer {
+    @apply mt-4 pt-4 border-t border-zinc-800 flex items-center justify-between;
+}
+
+/* Schließen-Button (X) oben rechts */
+.raidio-custom-tour-theme .driver-popover-close-btn {
+    @apply text-zinc-500 hover:text-red-500 transition-colors duration-200 top-3 right-3;
+}
+
+/* Standard-Design für die Navigations-Buttons (Next / Prev / Done) */
+.raidio-custom-tour-theme .driver-popover-next-btn,
+.raidio-custom-tour-theme .driver-popover-prev-btn {
+    @apply bg-amber-500 hover:bg-amber-400 text-black font-medium py-1.5 px-4 rounded-md transition-all duration-200 shadow-sm border border-zinc-700;
+    text-shadow: none;
+}
+
+/* Den "Next" oder "Done" Button optisch als Primary-Action hervorheben */
+.raidio-custom-tour-theme .driver-popover-next-btn {
+    @apply bg-amber-400 bg-amber-500 border-amber-500;
+}
+
+/* Styling, wenn Buttons deaktiviert sind (z.B. der Prev-Button bei Schritt 1) */
+.raidio-custom-tour-theme .driver-popover-prev-btn.driver-popover-btn-disabled {
+    @apply opacity-50 cursor-not-allowed hover:bg-zinc-800 text-zinc-600 border-zinc-800;
+}
+
+/* Der kleine "1 of 5" Fortschrittstext */
+.raidio-custom-tour-theme .driver-popover-progress-text {
+    @apply text-xs font-semibold text-zinc-500;
+}
+
+/* 
+   Falls du den Custom-Button aus dem TS-Code doch lieber zentral stylen willst.
+   Im JS-Code kannst du die Klassen dann einfach auf class="tour-custom-btn" ändern.
+*/
+#tour-custom-test-btn {
+    @apply mt-3 w-full bg-zinc-800 hover:bg-zinc-700 text-cyan-400 border border-zinc-700 hover:border-cyan-400 font-bold py-2 px-4 rounded transition-all duration-200 flex justify-center items-center;
+}

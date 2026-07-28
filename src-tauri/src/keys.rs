@@ -4,8 +4,374 @@ use std::thread;
 use std::time::Duration;
 use tauri::{command, Emitter};
 use uesave::Save;
-use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 
+use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex};
+use windows::Win32::Foundation::POINT;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    mouse_event, GetAsyncKeyState, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE,
+};
+use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+// 1. Enum für den Arbeitsmodus
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+pub enum WorkingMode {
+    None,
+    MoveToLocation,
+    MoveToAABB,
+    MoveToLocations,
+}
+
+// 2. Struct für die AABB-Werte
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct AABB {
+    pub min_x: i32,
+    pub max_x: i32,
+    pub min_y: i32,
+    pub max_y: i32,
+}
+
+// NEU: x und y durch aabb ersetzt!
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct MoveStation {
+    pub aabb: AABB,
+    pub click_press: bool,
+    pub click_release: bool,
+}
+
+// 3. Payload (target_x und target_y komplett gelöscht!)
+#[derive(Serialize, Deserialize, Clone)]
+pub struct MouseCommand {
+    pub mode: WorkingMode,
+    pub aabb: Option<AABB>,
+    pub stations: Option<Vec<MoveStation>>,
+}
+
+// Globaler State für Tauri
+pub struct AppState {
+    pub mouse_cmd: Arc<Mutex<MouseCommand>>,
+}
+
+impl Default for MouseCommand {
+    fn default() -> Self {
+        Self {
+            mode: WorkingMode::None,
+            aabb: None,
+            stations: None,
+        }
+    }
+}
+
+#[tauri::command]
+pub fn set_mouse_command(cmd: MouseCommand, state: tauri::State<AppState>) {
+    let mut lock = state.mouse_cmd.lock().unwrap();
+    *lock = cmd;
+    println!("Neuer WorkingMode gesetzt!");
+}
+
+// pub fn start_keyboard_and_mouse_hook(app_state: Arc<Mutex<MouseCommand>>) {
+//     thread::spawn(move || {
+//         let manual_speed = 5; // Pixel pro Schritt für manuelle Steuerung
+//         let auto_speed = 50; // Pixel pro Schritt für automatische AABB-Bewegung
+//         let is_manual_allowed = 0;
+
+//         loop {
+//             // Entspricht pyautogui.PAUSE = 0, aber wir brauchen einen kleinen Sleep,
+//             // um die CPU nicht zu 100% auszulasten.
+//             thread::sleep(Duration::from_millis(10));
+
+//             // Wir holen uns den aktuellen Modus und AABB-Werte, ohne den Lock zu lange zu halten
+//             // let (mode, aabb_opt) = {
+//             //     let lock = app_state.lock().unwrap();
+//             //     (lock.mode.clone(), lock.aabb.clone())
+//             // };
+
+//             let mode = { app_state.lock().unwrap().mode.clone() };
+
+//             unsafe {
+//                 match mode {
+//                     WorkingMode::MoveToAABB => {
+//                         if let Some(aabb) = aabb_opt {
+//                             let mut pt = POINT { x: 0, y: 0 };
+//                             let _ = GetCursorPos(&mut pt);
+
+//                             // Prüfe, ob sich der Mauszeiger innerhalb der AABB befindet
+//                             if pt.x >= aabb.min_x
+//                                 && pt.x <= aabb.max_x
+//                                 && pt.y >= aabb.min_y
+//                                 && pt.y <= aabb.max_y
+//                             {
+//                                 println!("Ziel-Bereich (AABB) erreicht! (Return: True)");
+
+//                                 // Zustand wieder auf None setzen, um Modus zu beenden
+//                                 let mut lock = app_state.lock().unwrap();
+//                                 lock.mode = WorkingMode::None;
+//                             } else {
+//                                 // Berechne den Mittelpunkt der Box als grobes Ziel
+//                                 let target_x = (aabb.min_x + aabb.max_x) / 2;
+//                                 let target_y = (aabb.min_y + aabb.max_y) / 2;
+
+//                                 let mut dx = 0;
+//                                 let mut dy = 0;
+
+//                                 // Simuliere Bewegung basierend auf den relativen Richtungen
+//                                 if pt.y > target_y {
+//                                     dy -= auto_speed;
+//                                 } else if pt.y < target_y {
+//                                     dy += auto_speed;
+//                                 }
+
+//                                 if pt.x > target_x {
+//                                     dx -= auto_speed;
+//                                 } else if pt.x < target_x {
+//                                     dx += auto_speed;
+//                                 }
+
+//                                 // Maus bewegen
+//                                 mouse_event(MOUSEEVENTF_MOVE, dx, dy, 0, 0);
+//                             }
+//                         }
+//                     }
+//                     WorkingMode::None => {
+//                         if is_manual_allowed == 1 {
+//                             // --- Manuelle 8-Wege-Steuerung per Numpad ---
+//                             let np1 = (GetAsyncKeyState(0x61) as u16 & 0x8000) != 0;
+//                             let np2 = (GetAsyncKeyState(0x62) as u16 & 0x8000) != 0;
+//                             let np3 = (GetAsyncKeyState(0x63) as u16 & 0x8000) != 0;
+//                             let np4 = (GetAsyncKeyState(0x64) as u16 & 0x8000) != 0;
+//                             let np5 = (GetAsyncKeyState(0x65) as u16 & 0x8000) != 0;
+//                             let np6 = (GetAsyncKeyState(0x66) as u16 & 0x8000) != 0;
+//                             let np7 = (GetAsyncKeyState(0x67) as u16 & 0x8000) != 0;
+//                             let np8 = (GetAsyncKeyState(0x68) as u16 & 0x8000) != 0;
+//                             let np9 = (GetAsyncKeyState(0x69) as u16 & 0x8000) != 0;
+
+//                             // Linksklick auf Numpad 5
+//                             if np5 {
+//                                 mouse_event(MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+//                                 thread::sleep(Duration::from_millis(100)); // Debounce
+//                                 continue;
+//                             }
+
+//                             let mut dx = 0;
+//                             let mut dy = 0;
+
+//                             if np8 || np7 || np9 {
+//                                 dy -= manual_speed;
+//                             } // Hoch
+//                             if np2 || np1 || np3 {
+//                                 dy += manual_speed;
+//                             } // Runter
+//                             if np4 || np7 || np1 {
+//                                 dx -= manual_speed;
+//                             } // Links
+//                             if np6 || np9 || np3 {
+//                                 dx += manual_speed;
+//                             } // Rechts
+
+//                             // Nur bewegen, wenn Tasten gedrückt werden
+//                             if dx != 0 || dy != 0 {
+//                                 mouse_event(MOUSEEVENTF_MOVE, dx, dy, 0, 0);
+//                             }
+//                         }
+//                     }
+//                     _ => {
+//                         // Platzhalter für WorkingMode::MoveToLocation etc.
+//                     }
+//                 }
+//             }
+//         }
+//     });
+// }
+
+pub fn start_keyboard_and_mouse_hook(app_state: Arc<Mutex<MouseCommand>>) {
+    thread::spawn(move || {
+        let manual_speed = 5;
+        let auto_speed = 50;
+        let is_manual_allowed = 0;
+
+        loop {
+            thread::sleep(Duration::from_millis(10));
+
+            // Wir holen uns den gesamten Command-State
+            // WICHTIG: Im MoveToLocations-Modus müssen wir den State verändern (Stationen löschen),
+            // daher machen wir das Locking direkt in den jeweiligen Match-Arms!
+            let mode = { app_state.lock().unwrap().mode.clone() };
+
+            unsafe {
+                match mode {
+                    WorkingMode::MoveToAABB => {
+                        let aabb_opt = { app_state.lock().unwrap().aabb.clone() };
+                        if let Some(aabb) = aabb_opt {
+                            let mut pt = POINT { x: 0, y: 0 };
+                            let _ = GetCursorPos(&mut pt);
+
+                            // ERFOLG: Maus ist irgendwo INNERHALB der Box
+                            if pt.x >= aabb.min_x
+                                && pt.x <= aabb.max_x
+                                && pt.y >= aabb.min_y
+                                && pt.y <= aabb.max_y
+                            {
+                                println!("Ziel-Bereich (AABB) erreicht!");
+                                app_state.lock().unwrap().mode = WorkingMode::None;
+                            } else {
+                                let target_x = (aabb.min_x + aabb.max_x) / 2;
+                                let target_y = (aabb.min_y + aabb.max_y) / 2;
+                                let mut dx = 0;
+                                let mut dy = 0;
+                                if pt.y > target_y {
+                                    dy -= auto_speed;
+                                } else if pt.y < target_y {
+                                    dy += auto_speed;
+                                }
+                                if pt.x > target_x {
+                                    dx -= auto_speed;
+                                } else if pt.x < target_x {
+                                    dx += auto_speed;
+                                }
+                                mouse_event(MOUSEEVENTF_MOVE, dx, dy, 0, 0);
+                            }
+                        }
+                    }
+                    WorkingMode::MoveToLocation => {
+                        let mut pt = POINT { x: 0, y: 0 };
+                        let _ = GetCursorPos(&mut pt);
+
+                        let mut lock = app_state.lock().unwrap();
+                        let mut finished = false;
+
+                        // Wir nutzen das generelle `aabb` Feld des Commands für den Single-Move
+                        if let Some(aabb) = &lock.aabb {
+                            // Berechne exakten Mittelpunkt
+                            let tx = (aabb.min_x + aabb.max_x) / 2;
+                            let ty = (aabb.min_y + aabb.max_y) / 2;
+
+                            let diff_x = tx - pt.x;
+                            let diff_y = ty - pt.y;
+
+                            // ERFOLG: Maus ist EXAKT auf dem Mittelpunkt
+                            if diff_x == 0 && diff_y == 0 {
+                                println!("Mittelpunkt der AABB (X:{} Y:{}) erreicht!", tx, ty);
+                                finished = true;
+                            } else {
+                                let move_x = diff_x.clamp(-auto_speed, auto_speed);
+                                let move_y = diff_y.clamp(-auto_speed, auto_speed);
+                                mouse_event(MOUSEEVENTF_MOVE, move_x, move_y, 0, 0);
+                            }
+                        } else {
+                            finished = true; // Keine AABB übergeben, abbrechen
+                        }
+
+                        if finished {
+                            lock.mode = WorkingMode::None;
+                        }
+                    }
+                    WorkingMode::MoveToLocations => {
+                        let mut pt = POINT { x: 0, y: 0 };
+                        let _ = GetCursorPos(&mut pt);
+
+                        let mut lock = app_state.lock().unwrap();
+                        let mut finished = false;
+
+                        if let Some(ref mut stations) = lock.stations {
+                            if stations.is_empty() {
+                                finished = true;
+                            } else {
+                                let current = &stations[0];
+
+                                // Ziel ist der Mittelpunkt der Stations-AABB
+                                let tx = (current.aabb.min_x + current.aabb.max_x) / 2;
+                                let ty = (current.aabb.min_y + current.aabb.max_y) / 2;
+
+                                let diff_x = tx - pt.x;
+                                let diff_y = ty - pt.y;
+
+                                // ERFOLG: Exakter Mittelpunkt der aktuellen Station erreicht
+                                if diff_x == 0 && diff_y == 0 {
+                                    if current.click_press && current.click_release {
+                                        mouse_event(
+                                            MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_LEFTUP,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                        );
+                                        println!("Klick auf Station-Mitte (X:{}, Y:{})", tx, ty);
+                                    } else if current.click_press {
+                                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                                        println!("Press auf Station-Mitte (X:{}, Y:{})", tx, ty);
+                                    } else if current.click_release {
+                                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+                                        println!("Release auf Station-Mitte (X:{}, Y:{})", tx, ty);
+                                    }
+
+                                    stations.remove(0);
+                                    thread::sleep(Duration::from_millis(50));
+                                } else {
+                                    let move_x = diff_x.clamp(-auto_speed, auto_speed);
+                                    let move_y = diff_y.clamp(-auto_speed, auto_speed);
+                                    mouse_event(MOUSEEVENTF_MOVE, move_x, move_y, 0, 0);
+                                }
+                            }
+                        } else {
+                            finished = true;
+                        }
+
+                        if finished {
+                            println!("Alle MoveStations (AABBs) erfolgreich abgearbeitet!");
+                            lock.mode = WorkingMode::None;
+                        }
+                    }
+                    WorkingMode::None => {
+                        if is_manual_allowed == 1 {
+                            // --- Manuelle 8-Wege-Steuerung per Numpad ---
+                            let np1 = (GetAsyncKeyState(0x61) as u16 & 0x8000) != 0;
+                            let np2 = (GetAsyncKeyState(0x62) as u16 & 0x8000) != 0;
+                            let np3 = (GetAsyncKeyState(0x63) as u16 & 0x8000) != 0;
+                            let np4 = (GetAsyncKeyState(0x64) as u16 & 0x8000) != 0;
+                            let np5 = (GetAsyncKeyState(0x65) as u16 & 0x8000) != 0;
+                            let np6 = (GetAsyncKeyState(0x66) as u16 & 0x8000) != 0;
+                            let np7 = (GetAsyncKeyState(0x67) as u16 & 0x8000) != 0;
+                            let np8 = (GetAsyncKeyState(0x68) as u16 & 0x8000) != 0;
+                            let np9 = (GetAsyncKeyState(0x69) as u16 & 0x8000) != 0;
+
+                            // Linksklick auf Numpad 5
+                            if np5 {
+                                mouse_event(MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+                                thread::sleep(Duration::from_millis(100)); // Debounce
+                                continue;
+                            }
+
+                            let mut dx = 0;
+                            let mut dy = 0;
+
+                            if np8 || np7 || np9 {
+                                dy -= manual_speed;
+                            } // Hoch
+                            if np2 || np1 || np3 {
+                                dy += manual_speed;
+                            } // Runter
+                            if np4 || np7 || np1 {
+                                dx -= manual_speed;
+                            } // Links
+                            if np6 || np9 || np3 {
+                                dx += manual_speed;
+                            } // Rechts
+
+                            // Nur bewegen, wenn Tasten gedrückt werden
+                            if dx != 0 || dy != 0 {
+                                mouse_event(MOUSEEVENTF_MOVE, dx, dy, 0, 0);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+//
+//
+//
 #[command]
 pub fn get_key_for_action(action_name: String) -> Result<String, String> {
     let file_path = get_keyboard_sav_path()?;
@@ -260,8 +626,9 @@ fn start_keyboard_hook(app_handle: tauri::AppHandle) {
     });
 }
 
-pub fn start_hooks(app_handle: &tauri::AppHandle) {
+pub fn start_hooks(app_handle: &tauri::AppHandle, app_state: Arc<Mutex<MouseCommand>>) {
     start_keyboard_hook(app_handle.clone());
+    start_keyboard_and_mouse_hook(app_state);
 }
 
 fn get_keyboard_sav_path() -> Result<PathBuf, String> {

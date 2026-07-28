@@ -13,11 +13,13 @@ import { InteractiveTour } from './lib/InteractiveTour';
 // import { driver } from 'driver.js';
 // import 'driver.js/dist/driver.css';
 
+import { HubTab } from './widgets/HubTab';
 import { RaidioTab } from './widgets/RaidioTab';
 import { BoardTab } from './widgets/BoardTab';
 import { SettingsTab } from './widgets/SettingsTab';
 
 import './css/raidio.css';
+import { VoiceTab } from './widgets/VoiceTab';
 
 const CurrentPage = ({page}: any) => {
     switch (page) {
@@ -30,6 +32,14 @@ const CurrentPage = ({page}: any) => {
                 <BoardTab />
             );
         case 2:
+            return (
+                <HubTab />
+            );
+        case 3:
+            return (
+                <VoiceTab />
+            );
+        case 4:
             return (
                 <SettingsTab />
             );
@@ -158,8 +168,6 @@ export function Raidio() {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
-        console.log(ConfigManager.loadFirstStartKey());
-
         InteractiveTour.getInstance().init(setIsFirstStart);
     }, []);
 
@@ -284,12 +292,16 @@ export function Raidio() {
     }, []);
 
     const handleStartTourClick = () => {
-        // ConfigManager.saveFirstStartKey(true);
+        ConfigManager.saveFirstStartKey(true);
         InteractiveTour.getInstance().start();
     };
 
     return (
         <div className="flex flex-col w-screen h-screen">
+
+            <div className="absolute bottom-6 left-1/2 -translate-x-3 font-[Arial] text-[0.85rem] text-[#aaaaaa]">
+                0.8.1
+            </div>
 
             {/* TitleBar */}
             <div className="flex flex-row w-full h-8 z-10">
@@ -326,7 +338,21 @@ export function Raidio() {
                         RAIDIO
                     </div>
                     <div className="flex gap-1">
-                        <HelpCircle id="app-help-button" size={20} className="text-[#090c19] hover:text-[#8e8e8e]" onMouseEnter={() => OWAudioUtils.playSound("snd/ui/click4.mp3", 0.5)} onClick={handleStartTourClick} />
+                        <HelpCircle id="app-help-button" size={20}
+                        className={`text-[#090c19] disabled:cursor-not-allowed ${ConfigManager.loadFirstStartKey() ? "" : "hover:text-[#8e8e8e]"}`}
+                        onMouseEnter={
+                            ConfigManager.loadFirstStartKey() ?
+                            null
+                            :
+                            () => OWAudioUtils.playSound("snd/ui/click4.mp3", 0.5)
+                        }
+                        onClick={
+                            ConfigManager.loadFirstStartKey() ?
+                            null
+                            :
+                            handleStartTourClick
+                        }
+                        />
                         <ChevronDown size={20} className="text-[#090c19] hover:text-[#8e8e8e]" onMouseEnter={() => OWAudioUtils.playSound("snd/ui/click4.mp3", 0.5)} onClick={() => OWWinUtils.hideWindow(getCurrentWindow(), "snd/ui/debug.mp3")} />
                         <X size={20} className="text-[#090c19] hover:text-[#8e8e8e]" onMouseEnter={() => OWAudioUtils.playSound("snd/ui/click4.mp3", 0.5)} onClick={() => OWWinUtils.destroyRaidio("snd/ui/close.mp3", 1500)} />
                     </div>

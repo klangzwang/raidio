@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { listen } from '@tauri-apps/api/event';
 import { ConfigManager } from '../lib/ConfigManager';
 import { AudioManager } from '../lib/AudioManager';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 
 import '@css/raidio.css';
 
@@ -48,6 +50,13 @@ export function RadialMenu() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const appWindow = getCurrentWindow();
+
+  async function focusGame() {
+    try {
+      await invoke('focus_game_window');
+    } catch (error) {
+    }
+  }
 
   useEffect(() => {
     appWindow.setIgnoreCursorEvents(!isMenuOpen);
@@ -101,24 +110,31 @@ export function RadialMenu() {
       hoveredIndexRef.current = null;
     };
 
-    const handleMenuOpen = () => {
-      setIsMenuOpen(true);
-      getCurrentWindow().show();
-      getCurrentWindow().setFocus();
-    };
+    let unlistenPress: (() => void) | undefined;
+    let unlistenRelease: (() => void) | undefined;
 
-    const handleMenuClose = () => {
-      executeAction();
-      setIsMenuOpen(false);
-      getCurrentWindow().hide();
-    };
+    (async () => {
+      unlistenPress = await listen<void>('radial-changed', () => {
+        setIsMenuOpen(true);
+        getCurrentWindow().setFocus();
+      });
 
-    window.addEventListener('radial-menu-open', handleMenuOpen);
-    window.addEventListener('radial-menu-close', handleMenuClose);
+      unlistenRelease = await listen<string>('global-key-release', (event) => {
+        const key = event.payload as string;
+        const currentRadialKey = ConfigManager.loadRadialMenuKey();
+
+        if (key === currentRadialKey) {
+          executeAction();
+          setIsMenuOpen(false);
+          // getCurrentWindow().hide();
+          focusGame();
+        }
+      });
+    })();
 
     return () => {
-      window.removeEventListener('radial-menu-open', handleMenuOpen);
-      window.removeEventListener('radial-menu-close', handleMenuClose);
+      if (unlistenPress) unlistenPress();
+      if (unlistenRelease) unlistenRelease();
     };
   }, []);
 
@@ -282,7 +298,6 @@ export function RadialMenu() {
             )}
           </AnimatePresence>
         </div>
-
       </div>
     </div>
   );

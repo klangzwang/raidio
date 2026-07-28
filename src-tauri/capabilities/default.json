@@ -4,14 +4,20 @@
   "description": "enables the default permissions",
   "windows": [
     "raidio",
-    "overlay"
+    "overlay",
+    "game"
   ],
   "permissions": [
     "core:default",
+    "opener:default",
+    "opener:allow-open-url",
+    "dialog:default",
     "dialog:allow-open",
     "dialog:allow-save",
     "core:webview:allow-create-webview-window",
     "core:webview:allow-get-all-webviews",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen",
     "core:window:allow-destroy",
     "core:window:allow-show",
     "core:window:allow-hide",
@@ -19,9 +25,15 @@
     "core:window:allow-start-dragging",
     "core:window:allow-close",
     "core:window:allow-set-ignore-cursor-events",
+    "core:window:allow-set-size",
     "fs:default",
     "fs:allow-read-text-file",
     "fs:allow-write-file",
+    "fs:allow-read-file",
+    {
+      "identifier": "fs:scope",
+      "allow": ["**/*.raidioboard"]
+    },
     "fs:allow-appdata-read-recursive",
     "fs:allow-appdata-write-recursive",
     "fs:allow-applocaldata-read-recursive",

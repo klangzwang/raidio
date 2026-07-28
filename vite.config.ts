@@ -13,6 +13,7 @@ export default defineConfig({
         { src: 'img/*', dest: './' },
         { src: 'img/icons/*', dest: './' },
         { src: 'img/thumbs/*', dest: './' },
+        { src: 'img/user/*', dest: './' },
         { src: 'snd/*', dest: './' },
         { src: 'snd/ui/*', dest: './' }
       ]
@@ -24,7 +25,9 @@ export default defineConfig({
       "@css": path.resolve(__dirname, "./src/css"),
       "lib": path.resolve(__dirname, "./src/lib"),
       "components": path.resolve(__dirname, "./src/components"),
-      "widgets": path.resolve(__dirname, "./src/widgets")
+      "widgets": path.resolve(__dirname, "./src/widgets"),
+      "hooks": path.resolve(__dirname, "./src/hooks"),
+      "types": path.resolve(__dirname, "./src/types")
     },
   },
   base: './',
@@ -43,5 +46,7 @@ export default defineConfig({
         assetFileNames: 'js/[name][extname]',
       }
     }
-  }
+  },
+  envDir: process.cwd(),
+  envPrefix: ["VITE_", "TAURI_"]
 });

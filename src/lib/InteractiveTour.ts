@@ -1,5 +1,6 @@
 import { Controller } from '../controller';
 import { ConfigManager } from '../lib/ConfigManager';
+import { invoke } from "@tauri-apps/api/core";
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 
@@ -18,6 +19,13 @@ export class InteractiveTour {
         return InteractiveTour.instance;
     }
 
+    private async handleClick() {
+        try {
+            await invoke("open_voicemeeterpage");
+        } catch (e) {
+        }
+    }
+
     public init(setIsFirstStart: (value: boolean) => void) {
         this.setIsFirstStartFn = setIsFirstStart;
         
@@ -25,6 +33,10 @@ export class InteractiveTour {
 
             showProgress: true,
             animate: true,
+            popoverClass: 'raidio-custom-tour-theme',
+            stagePadding: 2,
+            stageRadius: 4,
+            // allowClose: false,
 
             onDestroyStarted: () => {
                 if (this.driverObj && (this.driverObj.hasNextStep() || this.driverObj.hasPreviousStep())) {
@@ -37,12 +49,114 @@ export class InteractiveTour {
                 if (this.setIsFirstStartFn) this.setIsFirstStartFn(false);
                 Controller.getInstance().setActivePage(0);
             },
-
             steps: [
                 {
+                    // 2. HTML IM TITEL / DESCRIPTION
                     popover: {
-                        title: 'Hey Raider, Welcome!',
-                        description: 'This quick tour will show you the key features so that you can navigate the app efficiently straight away.',
+                        title: 'Hey Raider, Welcome! 🚀', 
+                        description: 'This quick tour will show you the key features so that you can navigate the app efficiently straight away. <br><br><i>Let\'s gear up!</i>',
+                        onNextClick: () => {
+                            setTimeout(() => this.driverObj?.moveNext(), 100);
+                        },
+                        onCloseClick: () => {
+                            setTimeout(() => this.driverObj?.destroy(), 100);
+                        },
+                    }
+                },
+                {
+                    element: '#app-activepage-btns',
+                    popover: {
+                        title: 'Change Pages',
+                        description: 'You can switch between pages here. Use the buttons or simply the Escape and Tab keys to navigate quickly.',
+                        side: 'top',
+                        align: 'center',
+                        onPrevClick: () => {
+                            setTimeout(() => this.driverObj?.movePrevious(), 100);
+                        },
+                        onNextClick: () => {
+                            setTimeout(() => this.driverObj?.moveNext(), 100);
+                        },
+                        onCloseClick: () => {
+                            setTimeout(() => this.driverObj?.destroy(), 100);
+                        },
+                    }
+                },
+                {
+                    element: '#app-help-button',
+                    popover: {
+                        title: 'Start Tour again',
+                        description: 'If you’d like to go through the key features again later, you can restart this tour here at any time.',
+                        side: 'bottom',
+                        align: 'center',
+                        onPrevClick: () => {
+                            setTimeout(() => this.driverObj?.movePrevious(), 100);
+                        },
+                        onNextClick: () => {
+                            Controller.getInstance().setActivePage(2);
+                            setTimeout(() => this.driverObj?.moveNext(), 100);
+                        },
+                        onCloseClick: () => {
+                            setTimeout(() => this.driverObj?.destroy(), 100);
+                        },
+                    }
+                },
+                {
+                    element: '#app-settings-devices',
+                    popover: {
+                        title: 'Audio-Devices',
+                        description: 'Very important!<br> Select the VIRTUAL Audio Device here that will be used to transmit the sounds. For example and best use with Raidio, get Voicemeeter. <br><br><button id="tour-custom-test-btn" class="bg-amber-500 hover:bg-amber-700 text-white font-bold py-1 px-2 rounded text-sm">Download</button>',
+                        side: 'left',
+                        align: 'start',
+                        onPopoverRender: () => {
+                            setTimeout(() => {
+                                const customBtn = document.getElementById('tour-custom-test-btn');
+                                if (customBtn) {
+                                    customBtn.onclick = () => {
+                                        this.handleClick();
+                                    };
+                                }
+                            }, 50);
+                        },
+                        onPrevClick: () => {
+                            Controller.getInstance().setActivePage(0);
+                            setTimeout(() => this.driverObj?.movePrevious(), 100);
+                        },
+                        onNextClick: () => {
+                            setTimeout(() => this.driverObj?.moveNext(), 100);
+                        },
+                        onCloseClick: () => {
+                            setTimeout(() => this.driverObj?.destroy(), 100);
+                        },
+                    }
+                },
+                {
+                    element: '#app-settings-hotkeys',
+                    popover: {
+                        title: 'Bind Hotkey',
+                        description: 'Set your own keyboard shortcuts for the radial menu, muting and changing the Sets.',
+                        side: 'left',
+                        align: 'start',
+                        onPrevClick: () => {
+                            setTimeout(() => this.driverObj?.movePrevious(), 100);
+                        },
+                        onNextClick: () => {
+                            setTimeout(() => this.driverObj?.moveNext(), 100);
+                        },
+                        onCloseClick: () => {
+                            setTimeout(() => this.driverObj?.destroy(), 100);
+                        },
+                    }
+                },
+                {
+                    element: '#app-settings-presets',
+                    popover: {
+                        title: 'Sets and Export',
+                        description: 'Here you can manage, save and export your sets so that you can find your favourite combinations again at any time.',
+                        side: 'left',
+                        align: 'start',
+                        onPrevClick: () => {
+                            setTimeout(() => this.driverObj?.movePrevious(), 100);
+                        },
                         onNextClick: () => {
                             Controller.getInstance().setActivePage(1);
                             setTimeout(() => this.driverObj?.moveNext(), 100);
@@ -60,7 +174,7 @@ export class InteractiveTour {
                         side: 'top',
                         align: 'center',
                         onPrevClick: () => {
-                            Controller.getInstance().setActivePage(0);
+                            Controller.getInstance().setActivePage(2);
                             setTimeout(() => this.driverObj?.movePrevious(), 100);
                         },
                         onNextClick: () => {
@@ -135,99 +249,6 @@ export class InteractiveTour {
                         onPrevClick: () => {
                             setTimeout(() => this.driverObj?.movePrevious(), 100);
                         },
-                        onNextClick: () => {
-                            Controller.getInstance().setActivePage(2);
-                            setTimeout(() => this.driverObj?.moveNext(), 100);
-                        },
-                        onCloseClick: () => {
-                            setTimeout(() => this.driverObj?.destroy(), 100);
-                        },
-                    }
-                },
-                {
-                    element: '#app-activepage-btns',
-                    popover: {
-                        title: 'Change Pages',
-                        description: 'You can switch between pages here. Use the buttons or simply the Escape and Tab keys to navigate quickly.',
-                        side: 'top',
-                        align: 'center',
-                        onPrevClick: () => {
-                            setTimeout(() => this.driverObj?.movePrevious(), 100);
-                        },
-                        onNextClick: () => {
-                            Controller.getInstance().setActivePage(2);
-                            setTimeout(() => this.driverObj?.moveNext(), 100);
-                        },
-                        onCloseClick: () => {
-                            setTimeout(() => this.driverObj?.destroy(), 100);
-                        },
-                    }
-                },
-                {
-                    element: '#app-help-button',
-                    popover: {
-                        title: 'Start this Tour again',
-                        description: 'If you’d like to go through the key features again later, you can restart this tour here at any time.',
-                        side: 'bottom',
-                        align: 'center',
-                        onPrevClick: () => {
-                            setTimeout(() => this.driverObj?.movePrevious(), 100);
-                        },
-                        onNextClick: () => {
-                            setTimeout(() => this.driverObj?.moveNext(), 100);
-                        },
-                        onCloseClick: () => {
-                            setTimeout(() => this.driverObj?.destroy(), 100);
-                        },
-                    }
-                },
-                {
-                    element: '#app-settings-devices',
-                    popover: {
-                        title: 'Audio-Devices',
-                        description: 'Here you can select and test your audio devices to ensure that your sound is played back clearly and reliably.',
-                        side: 'left',
-                        align: 'start',
-                        onPrevClick: () => {
-                            Controller.getInstance().setActivePage(0);
-                            setTimeout(() => this.driverObj?.movePrevious(), 100);
-                        },
-                        onNextClick: () => {
-                            setTimeout(() => this.driverObj?.moveNext(), 100);
-                        },
-                        onCloseClick: () => {
-                            setTimeout(() => this.driverObj?.destroy(), 100);
-                        },
-                    }
-                },
-                {
-                    element: '#app-settings-hotkeys',
-                    popover: {
-                        title: 'Bind Hotkey',
-                        description: 'Set your own keyboard shortcuts for the radial menu, muting and changing tracks to make Radio even quicker to use.',
-                        side: 'left',
-                        align: 'start',
-                        onPrevClick: () => {
-                            setTimeout(() => this.driverObj?.movePrevious(), 100);
-                        },
-                        onNextClick: () => {
-                            setTimeout(() => this.driverObj?.moveNext(), 100);
-                        },
-                        onCloseClick: () => {
-                            setTimeout(() => this.driverObj?.destroy(), 100);
-                        },
-                    }
-                },
-                {
-                    element: '#app-settings-presets',
-                    popover: {
-                        title: 'Sets and Export',
-                        description: 'Here you can manage, save and export your sets so that you can find your favourite combinations again at any time.',
-                        side: 'left',
-                        align: 'start',
-                        onPrevClick: () => {
-                            setTimeout(() => this.driverObj?.movePrevious(), 100);
-                        },
                         onCloseClick: () => {
                             setTimeout(() => this.driverObj?.destroy(), 100);
                         },
@@ -253,6 +274,7 @@ export class InteractiveTour {
         }
         
         if (!this.driverObj.isActive()) {
+            Controller.getInstance().setActivePage(0);
             this.driverObj.drive();
         }
     }

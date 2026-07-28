@@ -10,6 +10,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
+use windows::Win32::UI::WindowsAndMessaging::{
+    // ... deine bisherigen ...
+    SetWindowPos,
+    GW_HWNDPREV,
+    HWND_TOP,
+    SWP_NOACTIVATE,
+    SWP_NOMOVE,
+    SWP_NOSIZE,
+};
+
 /// Wrapper um HWND, damit er über thread-Grenzen (Send) transportiert werden kann.
 /// HWND ist intern ein *mut c_void, was Rust als nicht-Send einstuft.
 struct SendableHwnd(usize);
@@ -117,9 +127,10 @@ fn start_window_tracking(window: tauri::WebviewWindow, shared_metrics: SharedWin
         let mut current_delay = ACTIVE_DELAY;
         let mut high_perf_cooldown = 0u8; // Hält den High-Perf-Modus für ein paar Ticks aktiv
 
-        // let _ = window.show();
-        // let _ = window.set_focus();
-        // let _ = window.hide();
+        // Holt das HWND vom Tauri-Overlay und speichert es als usize (HWND ist nicht Send).
+        // Erst bei der Verwendung im unsafe-Block wird es zurück zu HWND konvertiert.
+        let overlay_raw = window.hwnd().unwrap();
+        let overlay_hwnd_raw: usize = overlay_raw.0 as usize;
 
         loop {
             tokio::time::sleep(tokio::time::Duration::from_millis(current_delay)).await;
@@ -156,7 +167,7 @@ fn start_window_tracking(window: tauri::WebviewWindow, shared_metrics: SharedWin
                         let mut lock = shared_metrics.lock().unwrap();
                         *lock = None;
                     }
-                    let _ = window.hide();
+                    // let _ = window.hide();
                     current_delay = IDLE_DELAY;
                     continue;
                 }
@@ -203,10 +214,8 @@ fn start_window_tracking(window: tauri::WebviewWindow, shared_metrics: SharedWin
 
                     if last_metrics.as_ref() != Some(&metrics) {
                         if metrics.width > 0 {
-                            // let _ = window.emit("window-opened", true);
-
                             println!(
-                                "[Raidio-Tracker] Info -> x:{}, y:{}, w:{}, h:{}, is_focused:{}, is_minimized:{}, is_visible:{}, is_rendering:{}, is_windowed:{}",
+                                "[Raidio-Tracker] GameWindow -> x:{}, y:{}, w:{}, h:{}, is_focused:{}, is_minimized:{}, is_visible:{}, is_rendering:{}, is_windowed:{}",
                                 metrics.x,
                                 metrics.y,
                                 metrics.width,
@@ -218,45 +227,129 @@ fn start_window_tracking(window: tauri::WebviewWindow, shared_metrics: SharedWin
                                 metrics.is_windowed
                             );
 
-                            // if !window.is_focused().expect("REASON") {
-                            //     if !metrics.is_focused {
-                            //         println!("[Raidio-Tracker] Overlay not focused nor GameWindow focused. Verstecke alle Overlays.");
-                            //         if window.is_visible().expect("REASON") {
-                            //             let _ = window.hide();
-                            //         }
-                            //     } else {
-                            //         let _ = window.show();
-                            //         let _ = window.set_focus();
-                            //     }
-                            // }
+                            let _size = window.inner_size().unwrap_or_default();
+                            let _position = window.inner_position().unwrap_or_default();
+                            let _minimized = window.is_minimized().unwrap_or(false);
+                            let _title = window.title().unwrap_or_else(|_| "Unbekannt".into());
+                            let _enabled = window.is_enabled().unwrap_or(false);
+                            let _focused = window.is_focused().unwrap_or(false);
+                            let _windowed = window.is_fullscreen().unwrap_or(true);
+                            let _visible = window.is_visible().unwrap_or(false);
 
-                            // if metrics.is_minimized {
-                            //     println!("[Raidio-Tracker] Fenster minimiert/unsichtbar. Verstecke alle Overlays.");
-                            //     let _ = window.hide();
-                            // }
+                            println!(
+                                "[Raidio-Tracker] OverlayWindow -> x: {} | y: {} | w: {} | h: {} | IsFocused: {} | IsMinimized: {} | IsVisible: {} | IsEnabled: {} | IsWindowed: {} | Title: {}", 
+                                _position.x, _position.y, _size.width, _size.height, _focused, _minimized, _visible, _windowed, _enabled, _title
+                            );
 
-                            // let _ = window.set_ignore_cursor_events(true);
+                            // 1. Wenn Spiel minimiert oder unsichtbar -> Overlay zwingend verstecken
+                            if metrics.is_minimized || !metrics.is_visible {
+                                if window.is_visible().unwrap_or(true) {
+                                    let _ = window.hide();
+                                }
+                            } else {
+                                // Spiel ist sichtbar!
+                                if !window.is_visible().unwrap_or(false) {
+                                    let _ = window.show();
+                                    let _ = window.set_ignore_cursor_events(true);
+                                }
 
-                            if metrics.is_focused {
+                                // Größe & Position nachziehen
                                 let _ =
                                     window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
                                         width: metrics.width as u32,
                                         height: metrics.height as u32,
                                     }));
-
                                 let _ = window.set_position(tauri::Position::Physical(
                                     tauri::PhysicalPosition {
                                         x: metrics.x,
                                         y: metrics.y,
                                     },
                                 ));
-                            } else {
-                                if !window.is_focused().expect("REASON") {
-                                    unsafe {
-                                        let _ = SetForegroundWindow(hwnd);
+
+                                // 2. DAS WICHTIGSTE: Z-Order "Sandwich" Trick
+                                unsafe {
+                                    let overlay_hwnd =
+                                        HWND(overlay_hwnd_raw as *mut core::ffi::c_void);
+                                    // GW_HWNDPREV holt das Fenster, das in Windows aktuell DIREKT ÜBER dem Spiel liegt
+                                    if let Ok(hwnd_above_game) = GetWindow(hwnd, GW_HWNDPREV) {
+                                        if hwnd_above_game.0 != std::ptr::null_mut()
+                                            && hwnd_above_game != overlay_hwnd
+                                        {
+                                            // Das Spiel ist im Hintergrund (z.B. hinter VSCode).
+                                            // Wir schieben das Overlay per SetWindowPos genau ZWISCHEN VSCode und das Spiel!
+                                            let _ = SetWindowPos(
+                                                overlay_hwnd,
+                                                hwnd_above_game,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                                            );
+                                        }
+                                    } else {
+                                        // GetWindow findet kein Fenster darüber -> Das Spiel ist fokussiert und ganz oben.
+                                        // Also zwingen wir das Overlay ebenfalls nach ganz oben.
+                                        let _ = SetWindowPos(
+                                            overlay_hwnd,
+                                            HWND_TOP,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                                        );
                                     }
                                 }
                             }
+
+                            // Deinen Chat-Listener Status weiterleiten
+                            let is_game_active =
+                                metrics.is_visible && metrics.is_focused && !metrics.is_minimized;
+                            let _ = window.emit("game-active-state", is_game_active);
+
+                            // if metrics.is_visible {
+                            //     if !window.is_visible().expect("REASON") {
+                            //         let _ = window.show();
+                            //         let _ = window.set_ignore_cursor_events(true);
+                            //         // let _ = window.set_focus();
+                            //     }
+                            // } else {
+                            //     if window.is_visible().expect("REASON") {
+                            //         let _ = window.hide();
+                            //     }
+                            // }
+
+                            // if metrics.is_minimized {
+                            //     if !window.is_minimized().expect("REASON") {
+                            //         let _ = window.minimize();
+                            //     }
+                            // } else {
+                            //     if window.is_minimized().expect("REASON") {
+                            //         let _ = window.unminimize();
+                            //     }
+                            // }
+
+                            // if metrics.is_focused {
+                            //     if !window.is_visible().expect("REASON") {
+                            //         let _ = window.show();
+                            //     }
+                            // }
+
+                            // if metrics.is_focused {
+                            //     let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
+                            //         width: metrics.width as u32,
+                            //         height: metrics.height as u32,
+                            //     }));
+
+                            //     let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
+                            //         x: metrics.x,
+                            //         y: metrics.y,
+                            //     }));
+                            // }
+
+                            // let is_game_active = metrics.is_visible && metrics.is_focused && !metrics.is_minimized;
+                            // let _ = window.emit("game-active-state", is_game_active);
                         }
 
                         last_metrics = Some(metrics);
@@ -305,6 +398,25 @@ pub fn start_tracking(app_handle: &tauri::AppHandle) {
         println!(
             "[Raidio-Tracker] FEHLER: Kein gültiges Overlay-Fenster für das Tracking gefunden!"
         );
+    }
+}
+
+//
+//
+//
+#[tauri::command]
+pub fn focus_game_window() -> Result<(), String> {
+    if let Some(hwnd) = get_window_from_taskbar("ARC Raiders") {
+        unsafe {
+            let success = SetForegroundWindow(hwnd).as_bool();
+            if success {
+                Ok(())
+            } else {
+                Err("SetForegroundWindow failed".to_string())
+            }
+        }
+    } else {
+        Err("Not Found".to_string())
     }
 }
 

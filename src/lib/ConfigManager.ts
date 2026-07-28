@@ -2,14 +2,18 @@ export interface GridButtonConfig {
     soundData: Blob | null;
     soundName: string | null;
     hotkey: string;
+    volume?: number;
+    pitch?: number;
 }
 
 export class ConfigManager {
+    private static readonly PROFILE_PICTURE_KEY = 'Raidio_ProfilePicture';
     private static readonly FIRST_START = 'Raidio_FirstStart';
     private static readonly RADIAL_MENU_KEY = 'Raidio_RadialMenuKey';
     private static readonly MUTE_KEY = 'Raidio_MuteKey';
     private static readonly NEXT_SET_KEY = 'Raidio_NextSetKey';
     private static readonly PREV_SET_KEY = 'Raidio_PrevSetKey';
+    private static readonly VOICE_KEY = 'Raidio_VoiceKey';
     private static readonly AUDIO_DEVICE_KEY = 'Raidio_SelectedAudioDevice';
     private static readonly PRESET_KEY = 'Raidio_SelectedPreset';
     private static readonly LEVEL_KEY = 'Raidio_CurrentLevel';
@@ -24,6 +28,14 @@ export class ConfigManager {
     public static loadFirstStartKey(): boolean {
         const val = localStorage.getItem(this.FIRST_START);
         return val === null ? true : val === "true";
+    }
+
+    public static saveProfilePicture(path: string): void {
+        localStorage.setItem(this.PROFILE_PICTURE_KEY, path);
+    }
+
+    public static loadProfilePicture(): string | null {
+        return localStorage.getItem(this.PROFILE_PICTURE_KEY);
     }
 
     public static saveRadialMenuKey(hotkey: string | null): void {
@@ -60,6 +72,15 @@ export class ConfigManager {
 
     public static loadPrevSetKey(): string | null {
         return localStorage.getItem(this.PREV_SET_KEY);
+    }
+
+    public static saveVoiceKey(hotkey: string | null): void {
+        if (!hotkey) localStorage.removeItem(this.VOICE_KEY);
+        else localStorage.setItem(this.VOICE_KEY, hotkey);
+    }
+
+    public static loadVoiceKey(): string | null {
+        return localStorage.getItem(this.VOICE_KEY);
     }
 
     public static saveAudioDevice(deviceId: string): void {

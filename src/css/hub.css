@@ -1,0 +1,219 @@
+/*
+  Design tokens
+  Palette: graphite background (#0d0f0f), raised panel (#16191a),
+  hazard-tape accent (#d9822b), terminal-green status (#6fae7d),
+  hairline borders (#2a2f2e). Inspired by extraction-shooter HUD panels:
+  flat surfaces, no soft shadows, uppercase labels, monospace meta text.
+*/
+
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+}
+
+.app-header {
+  border-bottom: 1px solid #2a2f2e;
+  padding-bottom: 20px;
+  margin-bottom: 32px;
+}
+
+.app-header h1 {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.app-subtitle {
+  margin: 6px 0 0;
+  color: #8b928c;
+  font-family: "SFMono-Regular", "Consolas", "Liberation Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+/* --- Upload section --- */
+
+.upload-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  background: #16191a;
+  border: 1px solid #2a2f2e;
+  padding: 24px;
+  margin-bottom: 40px;
+}
+
+.upload-button-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upload-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #d9822b;
+  color: #14100a;
+  border: none;
+  padding: 14px 22px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.upload-button:hover:not(:disabled) {
+  background: #eb9a44;
+}
+
+.upload-button:disabled {
+  cursor: not-allowed;
+  background: #3a3d3a;
+  color: #8b928c;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 0, 0, 0.3);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.upload-error {
+  color: #e6605a;
+  font-size: 13px;
+  margin: 0;
+  max-width: 480px;
+}
+
+/* --- Dev-only toggle: intentionally loud, unmistakable as debug UI --- */
+
+.dev-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px dashed #d9822b;
+  background: rgba(217, 130, 43, 0.08);
+  font-size: 12px;
+  color: #e0a568;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dev-mode-badge {
+  background: #d9822b;
+  color: #14100a;
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+}
+
+/* --- Gallery section --- */
+
+.gallery-section h2 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b928c;
+  margin: 0 0 16px;
+}
+
+.gallery-status {
+  color: #8b928c;
+  font-family: "SFMono-Regular", "Consolas", "Liberation Mono", monospace;
+  font-size: 13px;
+}
+
+.gallery-status-error {
+  color: #e6605a;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.retry-button {
+  background: transparent;
+  border: 1px solid #e6605a;
+  color: #e6605a;
+  padding: 8px 14px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.gallery-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #16191a;
+  border: 1px solid #2a2f2e;
+  padding: 16px;
+}
+
+.gallery-card-icon {
+  font-size: 20px;
+  color: #6fae7d;
+  line-height: 1;
+}
+
+.gallery-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.gallery-card-name {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gallery-card-meta {
+  font-family: "SFMono-Regular", "Consolas", "Liberation Mono", monospace;
+  font-size: 11px;
+  color: #8b928c;
+  margin: 0;
+}
+
+.gallery-card-download {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #d9822b;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.gallery-card-download:hover {
+  border-bottom-color: #d9822b;
+}
